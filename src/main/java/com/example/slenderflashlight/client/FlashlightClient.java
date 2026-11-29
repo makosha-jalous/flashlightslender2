@@ -114,6 +114,14 @@ public class FlashlightClient {
     private static final float SLIDE_Y = -0.35f;
     private static final float SLIDE_Z = 0.10f;
     private static final float SLIDE_SPEED = 6.5f;
+    /** пружинный перелёт при ВКЛЮЧЕНИИ (0 = как раньше). Выключение не меняется. */
+    private static final float APPEAR_OVERSHOOT = 0.12f;
+
+    private static float easeAppear(float a) {
+        float s = a * a * (3f - 2f * a);
+        if (lastOn && a < 1f) s += APPEAR_OVERSHOOT * (float) Math.sin(Math.PI * a) * s;
+        return s;
+    }
 
     private static final int RAYS = 5;
     private static final int RING = 20;
@@ -307,6 +315,7 @@ public class FlashlightClient {
         // up: in the air the real fall / jump speed; on the ground only the climbing (the constant pull of the gravity is not a fall)
         float up = p.isOnGround() ? (float) (p.getY() - p.yo) * 20f : (float) dm.y * 20f;
         boolean sprint = p.isSprinting() && (speed > 0.04 || !p.isOnGround());
+        HandMotion.setViewPitch(-pitch);
         HandMotion.update(dt, fwd, right, up, p.isOnGround(), sprint, dy, -dp);
         HandMotion.pose(hp);
     }
@@ -381,7 +390,7 @@ public class FlashlightClient {
      */
     static float[] track(LocalPlayer pl, float pt) {
         Minecraft mc = Minecraft.getInstance();
-        float ease0 = appear * appear * (3f - 2f * appear);
+        float ease0 = easeAppear(appear);
         float slide = 1f - ease0;
         PoseStack cur = new PoseStack();
         applyMotion(cur, 0f);
@@ -431,7 +440,7 @@ public class FlashlightClient {
 
         // only the real equip animation counts: pressing the left mouse button (the "hit") must not move the hand
         float equip = heldTime < 0.6f ? e.getEquipProgress() : 0f;
-        float ease = appear * appear * (3f - 2f * appear);
+        float ease = easeAppear(appear);
         float slide = 1f - ease;
 
         ps.pushPose();

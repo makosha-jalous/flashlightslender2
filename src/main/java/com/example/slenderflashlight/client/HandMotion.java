@@ -111,6 +111,16 @@ final class HandMotion {
     private static float mouseYawAcc, mousePitchAcc;
     private static boolean wasGround = true, init;
     private static float minVy;
+    /** NEW (по видео оригинала): наклон камеры вверх/вниз НЕ крутит фонарь вокруг оси, а сдвигает руку (она отстаёт и догоняет). */
+    static final float PITCH_ROLL_GAIN = 0.0f;      // 1.0 = как было раньше (крен вокруг оси фонаря)
+    static final float PITCH_TILT_GAIN = 1.0f;      // наклон кисти при быстром движении камеры вверх/вниз
+    static final float PITCH_REST_Y = -0.0016f;     // блоков на градус: смотрим вверх -> рука ниже (0 = выключить)
+    static final float PITCH_REST_X = 0.0010f;      // блоков на градус: смотрим вверх -> рука правее
+    private static float viewPitch;                 // текущий угол камеры (вверх = плюс)
+
+    /** вызывается каждый кадр: угол камеры в градусах, вверх = плюс. */
+    static void setViewPitch(float upDeg) { viewPitch = Math.max(-70f, Math.min(70f, upDeg)); }
+
     private static final float[] prev = new float[6], cur = new float[6];
 
     // the input of the last frame
@@ -173,6 +183,8 @@ final class HandMotion {
         pos.rest[0] = inRun ? RUN_REST[0] : 0f;
         pos.rest[1] = inRun ? RUN_REST[1] : 0f;
         pos.rest[2] = inRun ? RUN_REST[2] : 0f;
+        pos.rest[0] += viewPitch * PITCH_REST_X;
+        pos.rest[1] += viewPitch * PITCH_REST_Y;
 
         // ---- landing (the camera of the original detects it, and tells the weapon) ----
         if (inUp < minVy) minVy = inUp;
@@ -201,7 +213,8 @@ final class HandMotion {
         // the weapon's own axes: x = forward, y = up, z = left
         float lx = vF / 60f, lz = vL / 60f;
         float mx = clamp(yawDeg * MOUSE_UNITS_PER_DEG, MOUSE_MAX), my = clamp(pitchDeg * MOUSE_UNITS_PER_DEG, MOUSE_MAX);
-        rot.addForce(my * (p.lookSway[1] * 0.025f), mx * (p.lookSway[0] * -0.025f), mx * (p.lookSway[2] * -0.025f));
+        rot.addForce(my * (p.lookSway[1] * 0.025f) * PITCH_ROLL_GAIN, mx * (p.lookSway[0] * -0.025f),
+                mx * (p.lookSway[2] * -0.025f) - my * 0.03f * PITCH_TILT_GAIN);
         float ax = p.fallSway[0] * (vU * 0.005f), ay = p.fallSway[1] * (vU * 0.005f), az = p.fallSway[2] * (vU * 0.005f);
         if (inGround) { ax *= p.slope; ay *= p.slope; az *= p.slope; }
         rot.addForce(ax, ay, Math.max(0f, az));
