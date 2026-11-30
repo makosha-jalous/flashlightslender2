@@ -86,6 +86,16 @@ final class HandMotion {
             new float[]{0.7f, 1.0f, 0.0f}, new float[]{0.3f, 1.0f, 1.5f}, new float[]{1.0f, -0.5f, -3.0f}, 0.5f,
             new float[]{0.5f, 0.75f, 0.5f}, 1.0f);
 
+    /** SPRINT: Sprint.txt of the original (faster rates, smaller amplitudes, a bigger speed scale); the sways are those of the run. */
+    private static final Preset SPRINT = new Preset(
+            new float[]{0.7f, 0.7f, 1.4f, 0.99f}, new float[]{35f, 10f, -10f, -0.1f}, 0.3f,
+            new float[]{1.2f, 1.0f, 0.0f}, new float[]{0.3f, 1.0f, 1.5f}, new float[]{1.0f, -0.5f, -3.0f}, 0.5f,
+            new float[]{0.5f, 0.75f, 0.5f}, 1.0f);
+    static final float SPRINT_BOB_GAIN = 1.0f;
+    private static boolean inSprint;
+    /** called every frame by the flashlight: the run is a sprint now. */
+    static void setSprint(boolean on) { inSprint = on; }
+
     /** how much stronger / weaker the bob of the walk and of the run is (1 = as the formulas of the original give). */
     static final float WALK_BOB_GAIN = 1.0f;
     static final float RUN_BOB_GAIN = 1.0f;
@@ -178,8 +188,9 @@ final class HandMotion {
     /** one 1/60 s step: UpdateForces (all the AddForce calls), then the FixedUpdate of the springs. */
     private static void step(float yawDeg, float pitchDeg) {
         simTime += TICK;
-        Preset p = inRun ? RUN : WALK;
-        float gain = inRun ? RUN_BOB_GAIN : WALK_BOB_GAIN;
+        boolean sprint = inRun && inSprint;
+        Preset p = sprint ? SPRINT : inRun ? RUN : WALK;
+        float gain = sprint ? SPRINT_BOB_GAIN : inRun ? RUN_BOB_GAIN : WALK_BOB_GAIN;
         pos.rest[0] = inRun ? RUN_REST[0] : 0f;
         pos.rest[1] = inRun ? RUN_REST[1] : 0f;
         pos.rest[2] = inRun ? RUN_REST[2] : 0f;

@@ -62,6 +62,15 @@ public class FlashlightClient {
     private static final float RUN_AMP_X = 0.070f;
     private static final float WALK_AMP_Y = 0.020f;
     private static final float RUN_AMP_Y = 0.040f;
+    /**
+     * SPRINT (NEW, Sprint.txt): after a screamer of Slenderman the next run is a sprint (the Slenderman mod puts a speed modifier with this id on
+     * the player; the game sends it to the client, so we only look for it). 2 steps and 2 half-swings (left, right) in a second = one full swing
+     * per second. The size of the swing of the arc and of the head, in parts of the run (1 = as in the run).
+     */
+    private static final java.util.UUID SPRINT_ID = java.util.UUID.fromString("5b0d6a1e-3c2f-4a77-9d4e-51e0a7b1c0de");
+    private static final boolean SPRINT_ENABLED = true;
+    private static final float SPRINT_RATE = 6.2831853f / 1.0f;
+    private static final float SPRINT_AMP_MUL = 1.0f;
     private static final float LENS_Z = -0.475f;
     /** the lens (the head) and the wrist in the coordinates of the NEW flashlight+hand model (they move with it). */
     private static final float[] LENS_LOCAL = {-0.5900f, 0.3250f, -0.8100f};
@@ -242,7 +251,7 @@ public class FlashlightClient {
     // =====================================================================
 
     private static float kick, lastYaw, lastPitch, time, appear;
-    private static float moveAmt, runAmt, phase;
+    private static float moveAmt, runAmt, sprintAmt, phase;
     private static boolean swInit, lastOn;
     /** the hand springs (HandMotion): the pose of this frame {right, up, forward, roll, turn, tilt}. */
     private static final float[] hp = new float[6];
@@ -302,8 +311,11 @@ public class FlashlightClient {
         float k = 1f - (float) Math.exp(-dt * 7f);
         moveAmt += ((moving ? 1f : 0f) - moveAmt) * k;
         runAmt += ((running ? 1f : 0f) - runAmt) * k;
+        boolean sprinting = SPRINT_ENABLED && running && isSprintMode(p);
+        sprintAmt += ((sprinting ? 1f : 0f) - sprintAmt) * k;
+        HandMotion.setSprint(sprinting);
         // fixed pace (the camera always gives Slowness II walking / Slowness I running): 1.5 s and 0.5 s per swing
-        if (moving) phase += dt * Mth.lerp(runAmt, WALK_RATE, RUN_RATE);
+        if (moving) phase += dt * Mth.lerp(sprintAmt, Mth.lerp(runAmt, WALK_RATE, RUN_RATE), SPRINT_RATE);
         if (phase > 6.2831853f) phase -= 6.2831853f;
         gaitNs = now;
 
@@ -320,16 +332,22 @@ public class FlashlightClient {
         HandMotion.pose(hp);
     }
 
+    /** the Slenderman mod has made the run of this player a sprint (the speed modifier with SPRINT_ID is on him). */
+    private static boolean isSprintMode(LocalPlayer p) {
+        net.minecraft.world.entity.ai.attributes.AttributeInstance a = p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+        return a != null && a.getModifier(SPRINT_ID) != null;
+    }
+
     private static long gaitNs, lastHeldNs;
     private static float heldTime;
 
     /**
      * Read by the camera mod (by reflection) so the view and the hand swing in step:
-     * {phase, how much the player walks 0..1, how much he runs 0..1, 1 if this is live}.
+     * {phase, how much the player walks 0..1, how much he runs 0..1, 1 if this is live, how much he SPRINTS 0..1}.
      */
     public static float[] gaitState() {
         boolean live = (System.nanoTime() - gaitNs) < 250_000_000L;
-        return new float[]{phase, moveAmt, runAmt, live ? 1f : 0f};
+        return new float[]{phase, moveAmt, runAmt, live ? 1f : 0f, sprintAmt};
     }
 
     /**
@@ -347,8 +365,9 @@ public class FlashlightClient {
 
         // the old arc of the hand, as it was (only the movement: no roll, no tilt, the springs below are not touched):
         // x = sin(phase), y = cos(2 * phase) = the middle is the highest point; smaller when walking
-        float wx = (float) Math.sin(phase) * Mth.lerp(runAmt, WALK_AMP_X, RUN_AMP_X) * moveAmt;
-        float wy = (float) Math.cos(2 * phase) * Mth.lerp(runAmt, WALK_AMP_Y, RUN_AMP_Y) * moveAmt;
+        float sprintMul = 1f + (SPRINT_AMP_MUL - 1f) * sprintAmt;
+        float wx = (float) Math.sin(phase) * Mth.lerp(runAmt, WALK_AMP_X, RUN_AMP_X) * sprintMul * moveAmt;
+        float wy = (float) Math.cos(2 * phase) * Mth.lerp(runAmt, WALK_AMP_Y, RUN_AMP_Y) * sprintMul * moveAmt;
 
         // the position spring: x right, y up, z FORWARD in the original = -z here
         ps.translate(bx + hp[0] + wx, by + hp[1] + wy - equip * 0.6f, -hp[2]);
@@ -362,8 +381,8 @@ public class FlashlightClient {
         // WALKING and RUNNING: the head of the flashlight swings from side to side (smaller when walking); the cone of light follows it
         if (moveAmt > 0.001f) {
             float sw = (float) Math.sin(phase) * moveAmt;
-            ps.mulPose(Vector3f.YP.rotationDegrees(-sw * Mth.lerp(runAmt, WALK_HEAD_YAW, RUN_HEAD_YAW) * HEAD_TURN_SCALE));
-            ps.mulPose(Vector3f.ZP.rotationDegrees(sw * Mth.lerp(runAmt, WALK_HEAD_ROLL, RUN_HEAD_ROLL) * HEAD_TURN_SCALE));
+            ps.mulPose(Vector3f.YP.rotationDegrees(-sw * Mth.lerp(runAmt, WALK_HEAD_YAW, RUN_HEAD_YAW) * sprintMul * HEAD_TURN_SCALE));
+            ps.mulPose(Vector3f.ZP.rotationDegrees(sw * Mth.lerp(runAmt, WALK_HEAD_ROLL, RUN_HEAD_ROLL) * sprintMul * HEAD_TURN_SCALE));
         }
         ps.translate(-WRIST.x, -WRIST.y, -WRIST.z);
     }
