@@ -71,6 +71,20 @@ public class FlashlightClient {
     private static final boolean SPRINT_ENABLED = true;
     private static final float SPRINT_RATE = 6.2831853f / 1.0f;
     private static final float SPRINT_AMP_MUL = 1.0f;
+    /**
+     * WAVE (NEW, from the original): the walk moves the hand like a WAVE. The step lifts the FOREARM (a turn about the elbow, which is out of the
+     * picture, down and to the right of the wrist), and the lift reaches the tip of the flashlight a moment LATER (a second turn about the wrist, late by
+     * WAVE_LAG). The side swing of the tip is late too (WAVE_SIDE_LAG). The bobbing (the jump of every step) is stronger. All of it goes with the real
+     * step phase, so it is the same in the walk, the run and the sprint (smaller / bigger by the gait). WAVE_ENABLED = false: exactly as before.
+     */
+    private static final boolean WAVE_ENABLED = true;
+    private static final float WAVE_BOB_GAIN = 1.6f;      // the jump of every step: x1.6 (1 = as before)
+    private static final float WAVE_FOREARM_DEG = 2.0f;   // the forearm lifts by this angle at every step (about the elbow)
+    private static final float WAVE_TIP_DEG = 3.5f;       // the tip of the flashlight nods by this angle (about the wrist), late
+    private static final float WAVE_LAG = 1.2f;           // radians of the step phase (1.2 = about 70 degrees): how late the tip is
+    private static final float WAVE_SIDE_LAG = 0.9f;      // how late the side swing of the head is
+    /** where the elbow is: further back along the arm than the wrist (GUESS: the arm goes down and to the right, out of the picture). */
+    private static final Vec3 ELBOW = new Vec3(1.8397 + 2.6, -0.4561 - 1.3, -0.8130);
     private static final float LENS_Z = -0.475f;
     /** the lens (the head) and the wrist in the coordinates of the NEW flashlight+hand model (they move with it). */
     private static final float[] LENS_LOCAL = {-0.5900f, 0.3250f, -0.8100f};
@@ -367,12 +381,19 @@ public class FlashlightClient {
         // x = sin(phase), y = cos(2 * phase) = the middle is the highest point; smaller when walking
         float sprintMul = 1f + (SPRINT_AMP_MUL - 1f) * sprintAmt;
         float wx = (float) Math.sin(phase) * Mth.lerp(runAmt, WALK_AMP_X, RUN_AMP_X) * sprintMul * moveAmt;
-        float wy = (float) Math.cos(2 * phase) * Mth.lerp(runAmt, WALK_AMP_Y, RUN_AMP_Y) * sprintMul * moveAmt;
+        float wy = (float) Math.cos(2 * phase) * Mth.lerp(runAmt, WALK_AMP_Y, RUN_AMP_Y) * sprintMul * moveAmt * (WAVE_ENABLED ? WAVE_BOB_GAIN : 1f);
 
         // the position spring: x right, y up, z FORWARD in the original = -z here
         ps.translate(bx + hp[0] + wx, by + hp[1] + wy - equip * 0.6f, -hp[2]);
         ps.mulPose(Vector3f.ZP.rotationDegrees(bRoll));
         ps.mulPose(Vector3f.XP.rotationDegrees(kick * 4f + bPitch));
+        // WAVE, part 1: the step lifts the forearm (a turn in the picture plane about the elbow; negative = the tip goes up)
+        if (WAVE_ENABLED && moveAmt > 0.001f) {
+            float lift = -(float) Math.cos(2 * phase) * WAVE_FOREARM_DEG * sprintMul * moveAmt;
+            ps.translate(ELBOW.x, ELBOW.y, ELBOW.z);
+            ps.mulPose(Vector3f.ZP.rotationDegrees(lift));
+            ps.translate(-ELBOW.x, -ELBOW.y, -ELBOW.z);
+        }
         // the rotation spring about the wrist. Original's signs: Y + = turns to the right, X + = the top goes left, Z + = the front goes up
         ps.translate(WRIST.x, WRIST.y, WRIST.z);
         ps.mulPose(Vector3f.YP.rotationDegrees(-hp[4] * HEAD_TURN_SCALE));
@@ -380,9 +401,14 @@ public class FlashlightClient {
         ps.mulPose(Vector3f.XP.rotationDegrees(hp[5] * HEAD_TURN_SCALE));
         // WALKING and RUNNING: the head of the flashlight swings from side to side (smaller when walking); the cone of light follows it
         if (moveAmt > 0.001f) {
-            float sw = (float) Math.sin(phase) * moveAmt;
+            float sw = (float) Math.sin(WAVE_ENABLED ? phase - WAVE_SIDE_LAG : phase) * moveAmt;
             ps.mulPose(Vector3f.YP.rotationDegrees(-sw * Mth.lerp(runAmt, WALK_HEAD_YAW, RUN_HEAD_YAW) * sprintMul * HEAD_TURN_SCALE));
             ps.mulPose(Vector3f.ZP.rotationDegrees(sw * Mth.lerp(runAmt, WALK_HEAD_ROLL, RUN_HEAD_ROLL) * sprintMul * HEAD_TURN_SCALE));
+        }
+        // WAVE, part 2: the lift reaches the tip LATER: the flashlight nods about the wrist, late by WAVE_LAG
+        if (WAVE_ENABLED && moveAmt > 0.001f) {
+            float nod = -(float) Math.cos(2 * phase - WAVE_LAG) * WAVE_TIP_DEG * sprintMul * moveAmt;
+            ps.mulPose(Vector3f.ZP.rotationDegrees(nod));
         }
         ps.translate(-WRIST.x, -WRIST.y, -WRIST.z);
     }
