@@ -63,7 +63,7 @@ public class FlashlightClient {
     private static final float RUN_AMP_X = 0.120f; // run swing from the video: forearm ~±47 px of 854 (earlier px->unit conversion was wrong, so this was too small)
     /** RUN (video): the up-down movement of the run is NOT a bounce twice per swing; it is ONE wave with the side swing: the hand goes right = down (+-19 px of 480). */
     private static final float RUN_DIAG_Y = 0.117f;
-    private static final float WALK_AMP_Y = 0.020f;
+    private static final float WALK_AMP_Y = 0.050f; // walk: the hand+forearm lift per step (was 0.020 = too small; the original: forearm lifts more than the head)
     private static final float RUN_AMP_Y = 0.040f;
     /**
      * SPRINT (NEW, Sprint.txt): after a screamer of Slenderman the next run is a sprint (the Slenderman mod puts a speed modifier with this id on
@@ -83,7 +83,7 @@ public class FlashlightClient {
     private static final boolean WAVE_ENABLED = true;
     private static final float WAVE_BOB_GAIN = 1.15f;     // the jump of every step: x1.15 (1 = as before). The original: about +-10 px of 480
     private static final float WAVE_FOREARM_DEG = 0.35f;  // the forearm lifts by this angle at every step (about the elbow). The original is almost RIGID: +-1 degree
-    private static final float WAVE_TIP_DEG = 0.6f;       // the tip of the flashlight nods by this angle (about the wrist), late
+    private static final float WAVE_TIP_DEG = 0.4f;       // the tip of the flashlight nods by this angle (about the wrist), late
     private static final float WAVE_LAG = 0.7f;           // radians of the step phase (0.7 = about 40 degrees = 1.5 frames at 30 fps): how late the tip is
     private static final float WAVE_SIDE_LAG = 0.9f;      // how late the side swing of the head is
     /** where the elbow is: further back along the arm than the wrist (GUESS: the arm goes down and to the right, out of the picture). */

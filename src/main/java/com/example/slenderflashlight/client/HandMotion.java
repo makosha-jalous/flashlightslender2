@@ -97,6 +97,8 @@ final class HandMotion {
     static final float BOB_ROLL_GAIN = 0.0f;
     /** NEW: the nodding of the bob (up-down) in the run and in the sprint; 0 = none (the hand only swings left / right). The walk keeps its nodding. */
     static final float RUN_NOD_GAIN = 0.0f;
+    /** NEW: nodding of the head in the WALK (1 = as before). Smaller = the head lifts less, the forearm leads (as in the original video). */
+    static final float WALK_NOD_GAIN = 0.35f;
     /** called every frame by the flashlight: the run is a sprint now. */
     static void setSprint(boolean on) { inSprint = on; }
 
@@ -219,7 +221,7 @@ final class HandMotion {
         float y = (float) Math.cos(simTime * (p.bobRate[0] * 10f)) * speed * (p.bobAmp[0] * 0.0001f) * gain;
         float z = (float) Math.cos(simTime * (p.bobRate[2] * 10f)) * speed * (p.bobAmp[2] * 0.0001f) * gain;
         float z2 = (float) Math.cos(simTime * (p.bobRate[3] * 10f)) * speed * (p.bobAmp[3] * 0.0001f) * gain;
-        rot.addForce(x * BOB_ROLL_GAIN, y, z * (inRun ? RUN_NOD_GAIN : 1f));
+        rot.addForce(x * BOB_ROLL_GAIN, y, z * (inRun ? RUN_NOD_GAIN : WALK_NOD_GAIN));
         pos.addForce(0f, 0f, z2);
         lastBob = speed;
 
