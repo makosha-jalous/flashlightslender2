@@ -60,6 +60,8 @@ public class FlashlightClient {
     /** the old arc of the hand (kept as it was): sideways and the height of the upper arc, walking / running. */
     private static final float WALK_AMP_X = 0.036f;
     /** RUN (video of the original): the forearm slides +-47 px (of 854) sideways, was +-30. */
+    /** ONE knob for the run: how wide the hand swings (x1.0 = previous version). Video comparison: ours was ~1.6x narrower than the original. */
+    private static final float RUN_SWING_GAIN = 1.6f;
     private static final float RUN_AMP_X = 0.120f; // run swing from the video: forearm ~±47 px of 854 (earlier px->unit conversion was wrong, so this was too small)
     /** RUN (video): the up-down movement of the run is NOT a bounce twice per swing; it is ONE wave with the side swing: the hand goes right = down (+-19 px of 480). */
     private static final float RUN_DIAG_Y = 0.117f;
@@ -389,9 +391,9 @@ public class FlashlightClient {
         // the old arc of the hand, as it was (only the movement: no roll, no tilt, the springs below are not touched):
         // x = sin(phase), y = cos(2 * phase) = the middle is the highest point; smaller when walking
         float sprintMul = 1f + (SPRINT_AMP_MUL - 1f) * sprintAmt;
-        float wx = (float) Math.sin(phase) * Mth.lerp(runAmt, WALK_AMP_X, RUN_AMP_X) * sprintMul * moveAmt;
+        float wx = (float) Math.sin(phase) * Mth.lerp(runAmt, WALK_AMP_X, RUN_AMP_X * RUN_SWING_GAIN) * sprintMul * moveAmt;
         float wyWalk = (float) Math.cos(2 * phase) * WALK_AMP_Y * (WAVE_ENABLED ? WAVE_BOB_GAIN : 1f);    // walking: a bounce at every step
-        float wyRun = -(float) Math.sin(phase) * RUN_DIAG_Y;                                        // running: down when the hand is on the right
+        float wyRun = -(float) Math.sin(phase) * RUN_DIAG_Y * RUN_SWING_GAIN;                                        // running: down when the hand is on the right
         float wy = Mth.lerp(runAmt, wyWalk, wyRun) * sprintMul * moveAmt;
 
         // the position spring: x right, y up, z FORWARD in the original = -z here
@@ -414,7 +416,7 @@ public class FlashlightClient {
         // WALKING and RUNNING: the head of the flashlight swings from side to side (smaller when walking); the cone of light follows it
         if (moveAmt > 0.001f) {
             float sw = (float) Math.sin(WAVE_ENABLED ? phase - WAVE_SIDE_LAG * (1f - runAmt) : phase) * moveAmt;
-            ps.mulPose(Vector3f.YP.rotationDegrees(-sw * Mth.lerp(runAmt, WALK_HEAD_YAW, RUN_HEAD_YAW) * sprintMul * HEAD_TURN_SCALE));
+            ps.mulPose(Vector3f.YP.rotationDegrees(-sw * Mth.lerp(runAmt, WALK_HEAD_YAW, RUN_HEAD_YAW * RUN_SWING_GAIN) * sprintMul * HEAD_TURN_SCALE));
             if (!NO_ROLL) ps.mulPose(Vector3f.ZP.rotationDegrees(sw * Mth.lerp(runAmt, WALK_HEAD_ROLL, RUN_HEAD_ROLL) * sprintMul * HEAD_TURN_SCALE));
         }
         // WAVE, part 2: the lift reaches the tip LATER: the flashlight nods about the wrist, late by WAVE_LAG
