@@ -78,10 +78,10 @@ public class FlashlightClient {
      * step phase, so it is the same in the walk, the run and the sprint (smaller / bigger by the gait). WAVE_ENABLED = false: exactly as before.
      */
     private static final boolean WAVE_ENABLED = true;
-    private static final float WAVE_BOB_GAIN = 1.6f;      // the jump of every step: x1.6 (1 = as before)
-    private static final float WAVE_FOREARM_DEG = 2.0f;   // the forearm lifts by this angle at every step (about the elbow)
-    private static final float WAVE_TIP_DEG = 3.5f;       // the tip of the flashlight nods by this angle (about the wrist), late
-    private static final float WAVE_LAG = 1.2f;           // radians of the step phase (1.2 = about 70 degrees): how late the tip is
+    private static final float WAVE_BOB_GAIN = 1.15f;     // the jump of every step: x1.15 (1 = as before). The original: about +-10 px of 480
+    private static final float WAVE_FOREARM_DEG = 0.35f;  // the forearm lifts by this angle at every step (about the elbow). The original is almost RIGID: +-1 degree
+    private static final float WAVE_TIP_DEG = 0.6f;       // the tip of the flashlight nods by this angle (about the wrist), late
+    private static final float WAVE_LAG = 0.7f;           // radians of the step phase (0.7 = about 40 degrees = 1.5 frames at 30 fps): how late the tip is
     private static final float WAVE_SIDE_LAG = 0.9f;      // how late the side swing of the head is
     /** where the elbow is: further back along the arm than the wrist (GUESS: the arm goes down and to the right, out of the picture). */
     private static final Vec3 ELBOW = new Vec3(1.8397 + 0.6, -0.4561 - 1.0, -0.8130 + 1.0);
@@ -132,7 +132,7 @@ public class FlashlightClient {
     // (1.5 waves from one end to the other). Running (Slowness I): a wide swing from side to side along an UPPER arc.
     // The speed of the steps follows the REAL speed of the player (so Slowness 1 / 2 changes it by itself).
     /** One full swing (right and back) = two steps. Walking: a step every 0.8 s (a swing 1.6 s); running: a step every 0.6 s (a swing 1.2 s). */
-    private static final float WALK_RATE = 6.2831853f / 1.6f;
+    private static final float WALK_RATE = 6.2831853f / 1.5f;   // the original (video): one full swing left-right = 1.47 s
     private static final float RUN_RATE = 6.2831853f / 1.2f;
 
     // ---------- плавное «дыхание» в покое ----------
