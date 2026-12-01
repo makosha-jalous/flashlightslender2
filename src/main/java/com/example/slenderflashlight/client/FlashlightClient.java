@@ -52,14 +52,17 @@ public class FlashlightClient {
     /** running: how far the head swings from side to side (degrees about the wrist). Minus sign = the other direction. */
     /** how strong the TURNS of the flashlight head are (left-right, up-down, roll): the springs and the walking / running swing. 1 = as before. */
     private static final float HEAD_TURN_SCALE = 0.8f;
-    private static final float RUN_HEAD_YAW = 13f;
+    private static final float RUN_HEAD_YAW = 6.8f;      // was 13: the video of the run shows the head swings only ~1.6x as far as the forearm (see RUN_AMP_X)
     private static final float RUN_HEAD_ROLL = 6f;
     /** the same swing of the head of the flashlight when WALKING: as much smaller as the old walking arc was smaller than the running one (0.036 / 0.070). */
-    private static final float WALK_HEAD_YAW = RUN_HEAD_YAW * 0.036f / 0.070f;
-    private static final float WALK_HEAD_ROLL = RUN_HEAD_ROLL * 0.036f / 0.070f;
+    private static final float WALK_HEAD_YAW = 13f * 0.036f / 0.070f;   // (kept as it was)
+    private static final float WALK_HEAD_ROLL = 6f * 0.036f / 0.070f;
     /** the old arc of the hand (kept as it was): sideways and the height of the upper arc, walking / running. */
     private static final float WALK_AMP_X = 0.036f;
-    private static final float RUN_AMP_X = 0.070f;
+    /** RUN (video of the original): the forearm slides +-47 px (of 854) sideways, was +-30. */
+    private static final float RUN_AMP_X = 0.112f;
+    /** RUN (video): the up-down movement of the run is NOT a bounce twice per swing; it is ONE wave with the side swing: the hand goes right = down (+-19 px of 480). */
+    private static final float RUN_DIAG_Y = 0.045f;
     private static final float WALK_AMP_Y = 0.020f;
     private static final float RUN_AMP_Y = 0.040f;
     /**
@@ -133,7 +136,7 @@ public class FlashlightClient {
     // The speed of the steps follows the REAL speed of the player (so Slowness 1 / 2 changes it by itself).
     /** One full swing (right and back) = two steps. Walking: a step every 0.8 s (a swing 1.6 s); running: a step every 0.6 s (a swing 1.2 s). */
     private static final float WALK_RATE = 6.2831853f / 1.5f;   // the original (video): one full swing left-right = 1.47 s
-    private static final float RUN_RATE = 6.2831853f / 1.2f;
+    private static final float RUN_RATE = 6.2831853f / 1.1f;   // the original (video): one swing = 1.1 s
 
     // ---------- плавное «дыхание» в покое ----------
     private static final float IDLE_X = 0.013f;
@@ -387,7 +390,9 @@ public class FlashlightClient {
         // x = sin(phase), y = cos(2 * phase) = the middle is the highest point; smaller when walking
         float sprintMul = 1f + (SPRINT_AMP_MUL - 1f) * sprintAmt;
         float wx = (float) Math.sin(phase) * Mth.lerp(runAmt, WALK_AMP_X, RUN_AMP_X) * sprintMul * moveAmt;
-        float wy = (float) Math.cos(2 * phase) * Mth.lerp(runAmt, WALK_AMP_Y, RUN_AMP_Y) * sprintMul * moveAmt * (WAVE_ENABLED ? Mth.lerp(runAmt, WAVE_BOB_GAIN, 1f) : 1f);
+        float wyWalk = (float) Math.cos(2 * phase) * WALK_AMP_Y * (WAVE_ENABLED ? WAVE_BOB_GAIN : 1f);    // walking: a bounce at every step
+        float wyRun = -(float) Math.sin(phase) * RUN_DIAG_Y;                                        // running: down when the hand is on the right
+        float wy = Mth.lerp(runAmt, wyWalk, wyRun) * sprintMul * moveAmt;
 
         // the position spring: x right, y up, z FORWARD in the original = -z here
         ps.translate(bx + hp[0] + wx, by + hp[1] + wy - equip * 0.6f, -hp[2]);
