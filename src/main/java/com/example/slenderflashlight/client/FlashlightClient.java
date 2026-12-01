@@ -42,13 +42,13 @@ public class FlashlightClient {
 
     // ---------- положение фонарика (как было) ----------
     // fitted by computer to the screenshot of the original game for flashlight_mesh_with_hand5 (rough: tune these 6 numbers by eye in the game)
-    private static float FLASH_X = 1.9155f;
-    private static float FLASH_Y = -0.9014f;
-    private static float FLASH_Z = -0.7001f;
-    private static float FLASH_SCALE = 1.9751f;
-    private static float FLASH_YAW = -31.3521f;
-    private static float FLASH_PITCH = -7.6056f;
-    private static float FLASH_ROLL = 18.5916f;
+    private static float FLASH_X = 2.0279f;
+    private static float FLASH_Y = -0.9814f;
+    private static float FLASH_Z = -0.8573f;
+    private static float FLASH_SCALE = 2.1000f;
+    private static float FLASH_YAW = -24.5423f;
+    private static float FLASH_PITCH = -6.9507f;
+    private static float FLASH_ROLL = 21.7465f;
     /** running: how far the head swings from side to side (degrees about the wrist). Minus sign = the other direction. */
     /** how strong the TURNS of the flashlight head are (left-right, up-down, roll): the springs and the walking / running swing. 1 = as before. */
     private static final float HEAD_TURN_SCALE = 0.8f;
