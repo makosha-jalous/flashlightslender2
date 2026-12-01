@@ -52,7 +52,7 @@ public class FlashlightClient {
     /** running: how far the head swings from side to side (degrees about the wrist). Minus sign = the other direction. */
     /** how strong the TURNS of the flashlight head are (left-right, up-down, roll): the springs and the walking / running swing. 1 = as before. */
     private static final float HEAD_TURN_SCALE = 0.8f;
-    private static final float RUN_HEAD_YAW = 6.8f;      // was 13: the video of the run shows the head swings only ~1.6x as far as the forearm (see RUN_AMP_X)
+    private static final float RUN_HEAD_YAW = 11.5f;     // was 13: the video of the run shows the head swings only ~1.6x as far as the forearm (see RUN_AMP_X)
     private static final float RUN_HEAD_ROLL = 6f;
     /** the same swing of the head of the flashlight when WALKING: as much smaller as the old walking arc was smaller than the running one (0.036 / 0.070). */
     private static final float WALK_HEAD_YAW = 13f * 0.036f / 0.070f;   // (kept as it was)
@@ -60,9 +60,9 @@ public class FlashlightClient {
     /** the old arc of the hand (kept as it was): sideways and the height of the upper arc, walking / running. */
     private static final float WALK_AMP_X = 0.036f;
     /** RUN (video of the original): the forearm slides +-47 px (of 854) sideways, was +-30. */
-    private static final float RUN_AMP_X = 0.112f;
+    private static final float RUN_AMP_X = 0.120f; // run swing from the video: forearm ~±47 px of 854 (earlier px->unit conversion was wrong, so this was too small)
     /** RUN (video): the up-down movement of the run is NOT a bounce twice per swing; it is ONE wave with the side swing: the hand goes right = down (+-19 px of 480). */
-    private static final float RUN_DIAG_Y = 0.045f;
+    private static final float RUN_DIAG_Y = 0.117f;
     private static final float WALK_AMP_Y = 0.020f;
     private static final float RUN_AMP_Y = 0.040f;
     /**
