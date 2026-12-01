@@ -44,7 +44,7 @@ public class FlashlightClient {
     // fitted by computer to the screenshot of the original game for flashlight_mesh_with_hand5 (rough: tune these 6 numbers by eye in the game)
     private static float FLASH_X = 1.9155f;
     private static float FLASH_Y = -0.9014f;
-    private static float FLASH_Z = -0.8901f;
+    private static float FLASH_Z = -0.7001f;
     private static float FLASH_SCALE = 1.9751f;
     private static float FLASH_YAW = -31.3521f;
     private static float FLASH_PITCH = -7.6056f;
