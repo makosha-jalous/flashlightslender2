@@ -94,7 +94,7 @@ public class FlashlightFocus {
             "brown_candle", "green_candle", "red_candle", "black_candle"
     };
     private static final String TAG = "slf_marker";
-    private static final float EXACT_RANGE = 0.20f;     // the same as in flashlight.glsl (GetFlashExact)
+    private static final float EXACT_RANGE = 0.50f;     // the same as FLASH_EXACT_RANGE in flashlight.glsl (the run swings wider now, was 0.20)
     private static final int EXACT_LEVELS = 104;
     private static Item[] exact;
     private static java.util.Set<Item> markerSet;
