@@ -64,6 +64,8 @@ public class FlashlightClient {
     private static final float RUN_SWING_GAIN = 1.6f;
     /** RUN: when the hand is on the RIGHT, the forearm turns a little in the horizontal plane (degrees; about the elbow, NOT about the axis of the flashlight). 0 = off; the sign: + = the head turns to the left. */
     private static final float RUN_RIGHT_TILT_DEG = 4f;
+    /** Where the swing of the run ALWAYS starts: 1.5 * PI = the hand is at the far LEFT and goes right; 0.5 * PI = at the far RIGHT and goes left. */
+    private static final float RUN_START_PHASE = 1.5f * Mth.PI;
     private static final float RUN_AMP_X = 0.120f; // run swing from the video: forearm ~±47 px of 854 (earlier px->unit conversion was wrong, so this was too small)
     /** RUN (video): the up-down movement of the run is NOT a bounce twice per swing; it is ONE wave with the side swing: the hand goes right = down (+-19 px of 480). */
     private static final float RUN_DIAG_Y = 0.117f;
@@ -345,14 +347,14 @@ public class FlashlightClient {
         HandMotion.setSprint(sprinting);
         // fixed pace (the camera always gives Slowness II walking / Slowness I running): 1.5 s and 0.5 s per swing
         if (moving) phase += dt * Mth.lerp(sprintAmt, Mth.lerp(runAmt, WALK_RATE, RUN_RATE), SPRINT_RATE);
-        // the START of the run: the swing always begins from the MIDDLE (not from the side where the hand happened to be in the walk).
-        // The phase is moved (smoothly, in ~0.25 s, while the run swing is still small) to the nearest middle point; the camera reads the same phase.
+        // the START of the run: the swing ALWAYS begins from the same side (RUN_START_PHASE), not from the side where the hand happened to be in the walk.
+        // The phase is moved quickly (in ~0.15 s, while the run swing is still small) to that point; the camera reads the same phase.
         if (running && !runLatch && runAmt < 0.35f) {
             runLatch = true;
-            phaseNudge = Math.round(phase / Mth.PI) * Mth.PI - phase;
+            phaseNudge = Mth.wrapDegrees((RUN_START_PHASE - phase) * 57.29578f) / 57.29578f;
         }
         if (!running && runAmt < 0.05f) runLatch = false;
-        float nudge = phaseNudge * (1f - (float) Math.exp(-dt * 10f));
+        float nudge = phaseNudge * (1f - (float) Math.exp(-dt * 18f));
         phase += nudge;
         phaseNudge -= nudge;
         if (phase < 0f) phase += 6.2831853f;
