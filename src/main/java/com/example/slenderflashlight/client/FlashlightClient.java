@@ -62,10 +62,6 @@ public class FlashlightClient {
     /** RUN (video of the original): the forearm slides +-47 px (of 854) sideways, was +-30. */
     /** ONE knob for the run: how wide the hand swings (x1.0 = previous version). Video comparison: ours was ~1.6x narrower than the original. */
     private static final float RUN_SWING_GAIN = 1.6f;
-    /** RUN: when the hand is on the RIGHT, the forearm turns a little in the horizontal plane (degrees; about the elbow, NOT about the axis of the flashlight). 0 = off; the sign: + = the head turns to the left. */
-    private static final float RUN_RIGHT_TILT_DEG = 4f;
-    /** Where the swing of the run ALWAYS starts: 1.5 * PI = the hand is at the far LEFT and goes right; 0.5 * PI = at the far RIGHT and goes left. */
-    private static final float RUN_START_PHASE = 1.5f * Mth.PI;
     private static final float RUN_AMP_X = 0.120f; // run swing from the video: forearm ~±47 px of 854 (earlier px->unit conversion was wrong, so this was too small)
     /** RUN (video): the up-down movement of the run is NOT a bounce twice per swing; it is ONE wave with the side swing: the hand goes right = down (+-19 px of 480). */
     private static final float RUN_DIAG_Y = 0.117f;
@@ -281,8 +277,6 @@ public class FlashlightClient {
 
     private static float kick, lastYaw, lastPitch, time, appear;
     private static float moveAmt, runAmt, sprintAmt, phase;
-    private static boolean runLatch;
-    private static float phaseNudge;
     private static boolean swInit, lastOn;
     /** the hand springs (HandMotion): the pose of this frame {right, up, forward, roll, turn, tilt}. */
     private static final float[] hp = new float[6];
@@ -347,17 +341,6 @@ public class FlashlightClient {
         HandMotion.setSprint(sprinting);
         // fixed pace (the camera always gives Slowness II walking / Slowness I running): 1.5 s and 0.5 s per swing
         if (moving) phase += dt * Mth.lerp(sprintAmt, Mth.lerp(runAmt, WALK_RATE, RUN_RATE), SPRINT_RATE);
-        // the START of the run: the swing ALWAYS begins from the same side (RUN_START_PHASE), not from the side where the hand happened to be in the walk.
-        // The phase is moved quickly (in ~0.15 s, while the run swing is still small) to that point; the camera reads the same phase.
-        if (running && !runLatch && runAmt < 0.35f) {
-            runLatch = true;
-            phaseNudge = Mth.wrapDegrees((RUN_START_PHASE - phase) * 57.29578f) / 57.29578f;
-        }
-        if (!running && runAmt < 0.05f) runLatch = false;
-        float nudge = phaseNudge * (1f - (float) Math.exp(-dt * 18f));
-        phase += nudge;
-        phaseNudge -= nudge;
-        if (phase < 0f) phase += 6.2831853f;
         if (phase > 6.2831853f) phase -= 6.2831853f;
         gaitNs = now;
 
@@ -423,16 +406,6 @@ public class FlashlightClient {
             float lift = (float) Math.cos(2 * phase) * WAVE_FOREARM_DEG * walkOnly * moveAmt;
             ps.translate(ELBOW.x, ELBOW.y, ELBOW.z);
             ps.mulPose(Vector3f.XP.rotationDegrees(lift));       // about the left-right axis: positive = the front goes UP
-            ps.translate(-ELBOW.x, -ELBOW.y, -ELBOW.z);
-        }
-        // RUN: the lean to the right. When the hand goes to the right of the player the forearm turns a little in the horizontal plane
-        // (about the elbow, a turn about the vertical axis: not a roll about the flashlight); on the left side the forearm stays as it is
-        if (RUN_RIGHT_TILT_DEG != 0f && runAmt > 0.001f && moveAmt > 0.001f) {
-            float s0 = (float) Math.sin(phase);
-            float right = 0.5f * (s0 + Math.abs(s0));            // 0..1, only the right half of the swing
-            float tilt = right * RUN_RIGHT_TILT_DEG * runAmt * sprintMul * moveAmt;
-            ps.translate(ELBOW.x, ELBOW.y, ELBOW.z);
-            ps.mulPose(Vector3f.YP.rotationDegrees(tilt));
             ps.translate(-ELBOW.x, -ELBOW.y, -ELBOW.z);
         }
         // the rotation spring about the wrist. Original's signs: Y + = turns to the right, X + = the top goes left, Z + = the front goes up
@@ -644,14 +617,12 @@ public class FlashlightClient {
     /** the long-range light: the same picture, the same place and angle, but this much narrower (1 = as wide as normal). */
     private static final float RAY_FOCUS_WIDTH = 0.38f;
     /** how bright the rays are (0..1): raise it if they are too faint. */
-    /** the tip of the rays stops at this part of the way from the head to the crosshair (1 = exactly at the crosshair; smaller = shorter). */
-    private static final float RAY_TIP_FRACTION = 0.80f;
     private static final float RAY_TEX_ALPHA = 0.19f;
     /**
      * the colour of the rays (red, green, blue, 0..1). The game / shader pack warms everything a little, so the rays are made
      * a bit "colder" here to look like the cold white of the circle of light. More blue = colder; (1, 1, 1) = no correction.
      */
-    private static final float RAY_R = 0.96f, RAY_G = 0.98f, RAY_B = 1.0f;   // was 0.55/0.68/1.0 (too blue): now neutral white, only a faint cool tint
+    private static final float RAY_R = 0.55f, RAY_G = 0.68f, RAY_B = 1.0f;
 
     private static void drawPic(BufferBuilder bb, Matrix4f m, float[] pic, float lengthTan, float alpha, float turnDeg, float narrow) {
         float w = pic[0], h = pic[1];
@@ -660,9 +631,6 @@ public class FlashlightClient {
         float lenPx = (float) Math.sqrt(dxp * dxp + dyp * dyp);
         double depth = Math.max(0.5, -LENS.z);
         // units per picture pixel: the rays (root -> tip) are lengthTan * depth long
-        // the length is measured from the head to the crosshair, so the tip never reaches the crosshair, in any pose
-        double toCenter = Math.hypot(LENS.x, LENS.y);
-        lengthTan = (float) (toCenter / depth) * RAY_TIP_FRACTION;
         float k = (float) (lengthTan * depth) / lenPx;
         // the direction of the picture (root -> tip), and where the rays have to go: from the head to the middle of the screen
         double nat = Math.atan2(-dyp, dxp);
