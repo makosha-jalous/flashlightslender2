@@ -297,8 +297,14 @@ public class FlashlightClient {
         // how far the lens moved SIDEWAYS ON THE SCREEN, written in the old units (the pack was tuned for a lens 1.509 deep),
         // so it does not matter where the model stands
         float restD = Math.max(0.05f, (float) -LENS.z), curD = Math.max(0.05f, -v.z());
+        // the same for the VERTICAL offset (up = +); FlashlightFocus sends it to the shader pack in the main hand marker
+        shaderYv = (v.y() / curD - (float) LENS.y / restD) * 1.509f;
         return (v.x() / curD - (float) LENS.x / restD) * 1.509f;
     }
+
+    /** how far (up = +, hand units, the same scale as the sideways number) the lens is above its rest place; set by frameUpdate. */
+    private static float shaderYv;
+    public static float frameY() { return shaderYv; }
 
     /**
      * Called by FlashlightFocus once per frame BEFORE the world is drawn: moves the hand one step and returns its exact
@@ -478,7 +484,7 @@ public class FlashlightClient {
         e.setCanceled(true);
 
         if (e.getHand() != InteractionHand.MAIN_HAND
-                && pl.getMainHandItem().getItem() instanceof FlashlightItem) return;
+                && FlashlightFocus.realMainHand(pl).getItem() instanceof FlashlightItem) return;
 
         boolean on = FlashlightItem.isOn(stack);
         if (preUpdated) preUpdated = false;        // already moved this frame (before the world was drawn)

@@ -96,6 +96,83 @@ public class FlashlightFocus {
     private static final String TAG = "slf_marker";
     private static final float EXACT_RANGE = 0.50f;     // the same as FLASH_EXACT_RANGE in flashlight.glsl (the run swings wider now, was 0.20)
     private static final int EXACT_LEVELS = 104;
+
+    /**
+     * VERTICAL CHANNEL (switch it off with EXACT_VERTICAL = false: then everything works exactly as before).
+     * While the flashlight is lit, the ITEM IN THE MAIN HAND is replaced for the time of one frame (client only, the same
+     * short window as the off hand marker, the real item is always put back) by one of 49 plain wooden items = how far the lens
+     * of the flashlight is above / below its rest place (-EXACT_V_RANGE .. +EXACT_V_RANGE). The pack maps them to ids 9551..9599.
+     * The order of Y_NAMES must be the same as item.9551 .. item.9599 in the pack's item.properties.
+     */
+    private static final boolean EXACT_VERTICAL = true;
+    private static final float EXACT_V_RANGE = 0.35f;     // the same as FLASH_EXACT_V_RANGE in flashlight.glsl
+    private static final int EXACT_V_LEVELS = 49;
+    private static final String[] Y_NAMES = {
+            "oak_planks", "oak_log", "stripped_oak_log", "oak_wood",
+            "stripped_oak_wood", "oak_slab", "oak_stairs", "spruce_planks",
+            "spruce_log", "stripped_spruce_log", "spruce_wood", "stripped_spruce_wood",
+            "spruce_slab", "spruce_stairs", "birch_planks", "birch_log",
+            "stripped_birch_log", "birch_wood", "stripped_birch_wood", "birch_slab",
+            "birch_stairs", "jungle_planks", "jungle_log", "stripped_jungle_log",
+            "jungle_wood", "stripped_jungle_wood", "jungle_slab", "jungle_stairs",
+            "acacia_planks", "acacia_log", "stripped_acacia_log", "acacia_wood",
+            "stripped_acacia_wood", "acacia_slab", "acacia_stairs", "dark_oak_planks",
+            "dark_oak_log", "stripped_dark_oak_log", "dark_oak_wood", "stripped_dark_oak_wood",
+            "dark_oak_slab", "dark_oak_stairs", "mangrove_planks", "mangrove_log",
+            "stripped_mangrove_log", "mangrove_wood", "stripped_mangrove_wood", "mangrove_slab",
+            "mangrove_stairs"
+    };
+    private static Item[] yItems;
+    private static java.util.Set<Item> ySet;
+    private static ItemStack savedMain = ItemStack.EMPTY;     // the real main hand item (the very same object) while the marker is there
+    private static int savedMainSlot = -1;
+
+    private static void initY() {
+        if (yItems != null) return;
+        Item[] arr = new Item[Y_NAMES.length];
+        java.util.Set<Item> set = new java.util.HashSet<>();
+        for (int i = 0; i < arr.length; i++) {
+            Item it = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(new ResourceLocation("minecraft", Y_NAMES[i]));
+            if (it == null || it == Items.AIR) it = Items.OAK_PLANKS;
+            arr[i] = it;
+            set.add(it);
+        }
+        ySet = set;
+        yItems = arr;
+    }
+
+    private static boolean isYMarker(ItemStack s) {
+        if (s.isEmpty()) return false;
+        return s.hasTag() && s.getTag().getBoolean(TAG) && ySet != null && ySet.contains(s.getItem());
+    }
+
+    /** The real main hand item: the same as getMainHandItem(), except for the one frame window when the vertical marker is in the slot. */
+    public static ItemStack realMainHand(LocalPlayer p) {
+        ItemStack m = p.getMainHandItem();
+        return savedMainSlot >= 0 && isYMarker(m) ? savedMain : m;
+    }
+
+    private static void putMainMarker(LocalPlayer p, ItemStack marker) {
+        net.minecraft.world.entity.player.Inventory inv = p.getInventory();
+        int sel = inv.selected;
+        if (!net.minecraft.world.entity.player.Inventory.isHotbarSlot(sel)) return;
+        if (savedMainSlot < 0) {
+            ItemStack cur = inv.items.get(sel);
+            if (isYMarker(cur)) return;           // never take our own marker for the real item
+            savedMain = cur;
+            savedMainSlot = sel;
+        }
+        inv.items.set(savedMainSlot, marker);
+    }
+
+    private static void restoreMain(LocalPlayer p) {
+        if (savedMainSlot < 0) return;
+        if (p != null && isYMarker(p.getInventory().items.get(savedMainSlot))) {
+            p.getInventory().items.set(savedMainSlot, savedMain);
+        }
+        savedMain = ItemStack.EMPTY;
+        savedMainSlot = -1;
+    }
     private static Item[] exact;
     private static java.util.Set<Item> markerSet;
 
@@ -144,7 +221,7 @@ public class FlashlightFocus {
     }
 
     private static boolean flashlightInHand(LocalPlayer p) {
-        return p.getMainHandItem().getItem() instanceof FlashlightItem;
+        return realMainHand(p).getItem() instanceof FlashlightItem;
     }
 
     /** Before the game handles the keys: the left button must do nothing while the flashlight is held. */
@@ -181,7 +258,7 @@ public class FlashlightFocus {
 
         boolean held = p != null && mc.screen == null && mc.mouseHandler.isMouseGrabbed()
                 && mc.mouseHandler.isLeftPressed() && p.isAlive()
-                && FlashlightItem.isOn(p.getMainHandItem());
+                && FlashlightItem.isOn(realMainHand(p));
         if (held != wasHeld) {
             wasHeld = held;
             click();
@@ -196,7 +273,7 @@ public class FlashlightFocus {
         amount = target;      // the change is instant (one frame), both ways
 
         int stage = amount > 0.5f ? 1 : 0;
-        boolean lit = FlashlightItem.isOn(p.getMainHandItem());
+        boolean lit = FlashlightItem.isOn(realMainHand(p));
         if (!lit) {
             stage = 0;
             amount = 0f;
@@ -218,7 +295,18 @@ public class FlashlightFocus {
             ItemStack ms = new ItemStack(marker);
             ms.getOrCreateTag().putBoolean(TAG, true);
             p.getInventory().offhand.set(0, ms);
-        } else if (hasSaved || isMarker(p.getOffhandItem())) {
+            if (EXACT_VERTICAL) {
+                initY();
+                float ty = Mth.clamp(FlashlightClient.frameY(), -EXACT_V_RANGE, EXACT_V_RANGE);
+                int vl = Math.round((ty + EXACT_V_RANGE) / (2f * EXACT_V_RANGE) * (EXACT_V_LEVELS - 1));
+                ItemStack ys = new ItemStack(yItems[vl]);
+                ys.getOrCreateTag().putBoolean(TAG, true);
+                putMainMarker(p, ys);
+            }
+        } else if (savedMainSlot >= 0) {
+            restoreMain(p);
+        }
+        if (marker == null && (hasSaved || isMarker(p.getOffhandItem()))) {
             if (isMarker(p.getOffhandItem())) {
                 p.getInventory().offhand.set(0, hasSaved ? saved : ItemStack.EMPTY);
             }
@@ -234,6 +322,7 @@ public class FlashlightFocus {
      * packets to the server, or when the game draws the hands - so the camera in the left hand and everything else is untouched.
      */
     private static void endWindow(LocalPlayer p) {
+        restoreMain(p);
         if (p != null && isMarker(p.getOffhandItem())) {
             p.getInventory().offhand.set(0, hasSaved ? saved : ItemStack.EMPTY);
         }
@@ -260,12 +349,25 @@ public class FlashlightFocus {
 
     private static ItemStack hiddenMarker = ItemStack.EMPTY;
     private static boolean hiding;
+    private static ItemStack hiddenMain = ItemStack.EMPTY;
+    private static int hiddenMainSlot = -1;
 
     /** In the third person (F5) the player must not hold the changing blocks: the real item is put back for the time of the draw. */
     @SubscribeEvent
     public static void onLivingPre(net.minecraftforge.client.event.RenderLivingEvent.Pre<?, ?> e) {
         LocalPlayer p = Minecraft.getInstance().player;
-        if (p == null || e.getEntity() != p || !isMarker(p.getOffhandItem())) return;
+        if (p == null || e.getEntity() != p) return;
+        hiddenMain = ItemStack.EMPTY;
+        hiddenMainSlot = -1;
+        if (savedMainSlot >= 0 && isYMarker(p.getInventory().items.get(savedMainSlot))) {
+            hiddenMain = p.getInventory().items.get(savedMainSlot);
+            hiddenMainSlot = savedMainSlot;
+            p.getInventory().items.set(savedMainSlot, savedMain);
+        }
+        if (!isMarker(p.getOffhandItem())) {
+            hiding = hiddenMainSlot >= 0;
+            return;
+        }
         hiddenMarker = p.getOffhandItem();
         hiding = true;
         p.getInventory().offhand.set(0, hasSaved ? saved : ItemStack.EMPTY);
@@ -276,7 +378,10 @@ public class FlashlightFocus {
         LocalPlayer p = Minecraft.getInstance().player;
         if (!hiding || p == null || e.getEntity() != p) return;
         hiding = false;
-        p.getInventory().offhand.set(0, hiddenMarker);
+        if (!hiddenMarker.isEmpty()) p.getInventory().offhand.set(0, hiddenMarker);
         hiddenMarker = ItemStack.EMPTY;
+        if (hiddenMainSlot >= 0) p.getInventory().items.set(hiddenMainSlot, hiddenMain);
+        hiddenMain = ItemStack.EMPTY;
+        hiddenMainSlot = -1;
     }
 }
