@@ -291,7 +291,9 @@ public class FlashlightClient {
      */
     private static float shaderX() {
         PoseStack t = new PoseStack();
+        sigMode = true;                       // the breathing is left out of the number for the shader while the player stands still
         applyMotion(t, 0f);
+        sigMode = false;
         com.mojang.math.Vector4f v = new com.mojang.math.Vector4f((float) LENS.x, (float) LENS.y, (float) LENS.z, 1f);
         v.transform(t.last().pose());
         // how far the lens moved SIDEWAYS ON THE SCREEN, written in the old units (the pack was tuned for a lens 1.509 deep),
@@ -301,6 +303,17 @@ public class FlashlightClient {
         shaderYv = (v.y() / curD - (float) LENS.y / restD) * 1.509f;
         return (v.x() / curD - (float) LENS.x / restD) * 1.509f;
     }
+
+    /**
+     * AT REST the circle of light stands still (the breathing of the hand is slow, and the light moves in steps of the marker items, so the
+     * circle would twitch). true = while the player stands on the ground and does not walk, the breathing is not counted in the number that goes
+     * to the shader (the hand itself still breathes); turning the head, walking, running, jumping: everything moves as before.
+     * false = as it was.
+     */
+    private static final boolean REST_FREEZE = true;
+    /** 1 = the breathing counts, 0 = it does not (changes smoothly). */
+    private static float breathSig = 1f;
+    private static boolean sigMode;
 
     /** how far (up = +, hand units, the same scale as the sideways number) the lens is above its rest place; set by frameUpdate. */
     private static float shaderYv;
@@ -345,6 +358,8 @@ public class FlashlightClient {
         boolean sprinting = SPRINT_ENABLED && running && isSprintMode(p);
         sprintAmt += ((sprinting ? 1f : 0f) - sprintAmt) * k;
         HandMotion.setSprint(sprinting);
+        boolean calm = REST_FREEZE && !moving && moveAmt < 0.05f && p.isOnGround();
+        breathSig += ((calm ? 0f : 1f) - breathSig) * (1f - (float) Math.exp(-dt * (calm ? 6f : 12f)));
         // fixed pace (the camera always gives Slowness II walking / Slowness I running): 1.5 s and 0.5 s per swing
         if (moving) phase += dt * Mth.lerp(sprintAmt, Mth.lerp(runAmt, WALK_RATE, RUN_RATE), SPRINT_RATE);
         if (phase > 6.2831853f) phase -= 6.2831853f;
@@ -388,7 +403,7 @@ public class FlashlightClient {
      * running. The springs turn the hand about the WRIST.
      */
     private static void applyMotion(PoseStack ps, float equip) {
-        float idle = 1f - moveAmt * 0.6f;
+        float idle = (1f - moveAmt * 0.6f) * (sigMode ? breathSig : 1f);
         float bx = ((float) Math.sin(time * 0.9f) * IDLE_X + (float) Math.sin(time * 0.37f + 1.3f) * IDLE_X * 0.5f) * idle;
         float by = ((float) Math.sin(time * 1.25f) * IDLE_Y + (float) Math.sin(time * 0.55f) * IDLE_Y * 0.45f) * idle;
         float bRoll = (float) Math.sin(time * 0.8f) * 1.3f * idle;
