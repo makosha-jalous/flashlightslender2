@@ -160,6 +160,8 @@ public class FlashlightClient {
     private static final float APPEAR_TIME = 0.50f;     // how long the whole switching on lasts (the spring settles)
     private static final float APPEAR_OMEGA = 18f;      // the stiffness of the spring (bigger = faster)
     private static final float APPEAR_ZETA = 0.50f;     // the damping (smaller = it swings further over: 0.5 is about +16 %)
+    /** where the hand is thrown from when switched on: the bottom right (right + down), so it flies UP and to the LEFT and a bit over its place. (the old SLIDE_* is for ORIGINAL_APPEAR = false) */
+    private static final float APPEAR_FROM_X = 0.68f, APPEAR_FROM_Y = -0.58f, APPEAR_FROM_Z = 0.10f;
     private static final float EXIT_TIME = 0.10f;       // switching off: 0.1 s
     private static final float EXIT_X = -0.90f;         // where it goes when it is switched off (the same units as SLIDE_*): left ...
     private static final float EXIT_Y = -0.60f;         // ... and down, to the middle of the lower edge
@@ -176,6 +178,7 @@ public class FlashlightClient {
     private static void slideOffset(PoseStack ps) {
         float k = 1f - easeAppear(appear);
         if (ORIGINAL_APPEAR && !lastOn) ps.translate(k * EXIT_X, k * EXIT_Y, k * EXIT_Z);
+        else if (ORIGINAL_APPEAR) ps.translate(k * APPEAR_FROM_X, k * APPEAR_FROM_Y, k * APPEAR_FROM_Z);
         else ps.translate(k * SLIDE_X, k * SLIDE_Y, k * SLIDE_Z);
     }
 
