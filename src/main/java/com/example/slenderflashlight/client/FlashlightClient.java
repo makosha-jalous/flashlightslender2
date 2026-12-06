@@ -681,7 +681,10 @@ public class FlashlightClient {
     private static final ResourceLocation RAY_NEW_FOCUS = new ResourceLocation(SlenderFlashlightMod.ID, "textures/effect/flashlight_ray_new_focus.png");
     /** size, root (the head) and tip of the visible rays, as fractions of the 768 x 768 picture: the rays go to the right from the root. */
     private static final float[] NEW_PIC_NORMAL = {768, 768, 0.052f, 0.5f, 0.729f, 0.5f};
-    private static final float[] NEW_PIC_FOCUS = {768, 768, 0.052f, 0.5f, 0.560f, 0.5f};
+    /** the focused rays: the root is moved a little (0.052 -> 0.10) so the rays start closer to the head, just touching it. */
+    private static final float[] NEW_PIC_FOCUS = {768, 768, 0.100f, 0.5f, 0.608f, 0.5f};
+    /** turns the picture (degrees, + = counter-clockwise on the screen) about the head: the focused picture is aligned to the line the head looks along. */
+    private static final float NEW_TURN_NORMAL = 0f, NEW_TURN_FOCUS = -9f;
     /** the same size of a picture pixel for both: the focused rays are shorter (390 px against 520 px of the picture). */
     private static final float RAY_LEN_NEW_NORMAL = 0.72f, RAY_LEN_NEW_FOCUS = 0.72f * 390f / 520f;
     /** the brightness of the new pictures (RAY_TEX_ALPHA = 0.19 was for the old, denser picture: this gives the same look). */
@@ -708,6 +711,11 @@ public class FlashlightClient {
         double th = aim - nat + Math.toRadians(turnDeg);
         float cs = (float) Math.cos(th), sn = (float) Math.sin(th);
         float[][] uv = {{0f, 0f}, {1f, 0f}, {1f, 1f}, {0f, 1f}};
+        // THE PICTURE ONLY FOLLOWS THE HEAD: it is a flat picture facing the screen (it is not turned or tilted with the hand), its size on the screen
+        // does not change with the distance. Only the place of the lens is taken from the motion of the hand.
+        com.mojang.math.Vector4f pc = new com.mojang.math.Vector4f((float) LENS.x, (float) LENS.y, (float) LENS.z, 1f);
+        pc.transform(m);
+        float sc = ORIGINAL_RAYS ? Math.max(0.05f, -pc.z()) / (float) depth : 1f;
         // the axis of the rays inside the picture (root -> tip), to make the picture narrower ACROSS it
         float axx = dxp / lenPx, axy = -dyp / lenPx;
         for (float[] c : uv) {
@@ -717,8 +725,13 @@ public class FlashlightClient {
             lx = along * axx + px * narrow;
             ly = along * axy + py * narrow;
             float rx = lx * cs - ly * sn, ry = lx * sn + ly * cs;
-            bb.vertex(m, (float) LENS.x + rx, (float) LENS.y + ry, (float) LENS.z - 0.01f)
-                    .color(RAY_R, RAY_G, RAY_B, alpha).uv(c[0], c[1]).endVertex();
+            if (ORIGINAL_RAYS) {
+                bb.vertex(pc.x() + rx * sc, pc.y() + ry * sc, pc.z() - 0.01f)
+                        .color(RAY_R, RAY_G, RAY_B, alpha).uv(c[0], c[1]).endVertex();
+            } else {
+                bb.vertex(m, (float) LENS.x + rx, (float) LENS.y + ry, (float) LENS.z - 0.01f)
+                        .color(RAY_R, RAY_G, RAY_B, alpha).uv(c[0], c[1]).endVertex();
+            }
         }
     }
 
@@ -741,7 +754,7 @@ public class FlashlightClient {
             if (ORIGINAL_RAYS) {
                 RenderSystem.setShaderTexture(0, focus ? RAY_NEW_FOCUS : RAY_NEW_NORMAL);
                 drawPic(bb, m, focus ? NEW_PIC_FOCUS : NEW_PIC_NORMAL, focus ? RAY_LEN_NEW_FOCUS : RAY_LEN_NEW_NORMAL,
-                        (focus ? RAY_NEW_ALPHA_FOCUS : RAY_NEW_ALPHA_NORMAL) * visible * wgt, 0f, 1f);
+                        (focus ? RAY_NEW_ALPHA_FOCUS : RAY_NEW_ALPHA_NORMAL) * visible * wgt, focus ? NEW_TURN_FOCUS : NEW_TURN_NORMAL, 1f);
             } else {
                 RenderSystem.setShaderTexture(0, RAY_NORMAL);
                 drawPic(bb, m, N_PIC, focus ? RAY_LEN_FOCUS : RAY_LEN_NORMAL,
