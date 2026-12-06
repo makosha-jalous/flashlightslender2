@@ -151,7 +151,39 @@ public class FlashlightClient {
     /** пружинный перелёт при ВКЛЮЧЕНИИ (0 = как раньше). Выключение не меняется. */
     private static final float APPEAR_OVERSHOOT = 0.12f;
 
+    /**
+     * THE TWO SHORT ANIMATIONS OF THE ORIGINAL (video): switching on = the flashlight comes up from the bottom right corner, flies a little
+     * too far up and to the left and a spring pulls it back into its place; switching off = it drops fast (0.1 s) to the left, towards the
+     * middle of the lower edge. false = the old soft slide in and out (SLIDE_*, APPEAR_OVERSHOOT). Nothing else (walking, the pose) is touched.
+     */
+    private static final boolean ORIGINAL_APPEAR = true;
+    private static final float APPEAR_TIME = 0.50f;     // how long the whole switching on lasts (the spring settles)
+    private static final float APPEAR_OMEGA = 18f;      // the stiffness of the spring (bigger = faster)
+    private static final float APPEAR_ZETA = 0.50f;     // the damping (smaller = it swings further over: 0.5 is about +16 %)
+    private static final float EXIT_TIME = 0.10f;       // switching off: 0.1 s
+    private static final float EXIT_X = -0.90f;         // where it goes when it is switched off (the same units as SLIDE_*): left ...
+    private static final float EXIT_Y = -0.60f;         // ... and down, to the middle of the lower edge
+    private static final float EXIT_Z = 0.05f;
+
+    private static float spring(float p) {
+        float t = p * APPEAR_TIME, z = APPEAR_ZETA, wn = APPEAR_OMEGA;
+        float root = (float) Math.sqrt(1f - z * z);
+        float wd = wn * root, e = (float) Math.exp(-z * wn * t);
+        return 1f - e * ((float) Math.cos(wd * t) + z / root * (float) Math.sin(wd * t));
+    }
+
+    /** moves the hand to the place it has in this moment of switching on / off. */
+    private static void slideOffset(PoseStack ps) {
+        float k = 1f - easeAppear(appear);
+        if (ORIGINAL_APPEAR && !lastOn) ps.translate(k * EXIT_X, k * EXIT_Y, k * EXIT_Z);
+        else ps.translate(k * SLIDE_X, k * SLIDE_Y, k * SLIDE_Z);
+    }
+
     private static float easeAppear(float a) {
+        if (ORIGINAL_APPEAR) {
+            if (!lastOn) return a;                                   // off: straight and fast
+            return spring(a) + (1f - spring(1f)) * a * a * a;        // on: the spring (the last bit is bent to exactly 1)
+        }
         float s = a * a * (3f - 2f * a);
         if (lastOn && a < 1f) s += APPEAR_OVERSHOOT * (float) Math.sin(Math.PI * a) * s;
         return s;
@@ -346,7 +378,8 @@ public class FlashlightClient {
         time += dt;
 
         float target = on ? 1f : 0f;
-        appear += Mth.clamp(target - appear, -dt * SLIDE_SPEED, dt * SLIDE_SPEED);
+        float slideSpeed = ORIGINAL_APPEAR ? (on ? 1f / APPEAR_TIME : 1f / EXIT_TIME) : SLIDE_SPEED;
+        appear += Mth.clamp(target - appear, -dt * slideSpeed, dt * slideSpeed);
 
         // Ходьба / бег: амплитуда и скорость плавно нарастают и затухают
         double speed = p.getDeltaMovement().horizontalDistance();
@@ -474,7 +507,7 @@ public class FlashlightClient {
         float slide = 1f - ease0;
         PoseStack cur = new PoseStack();
         applyMotion(cur, 0f);
-        cur.translate(slide * SLIDE_X, slide * SLIDE_Y, slide * SLIDE_Z);
+        slideOffset(cur);
         float tanH = (float) Math.tan(Math.toRadians(35.0));
         float aspect = (float) mc.getWindow().getWidth() / Math.max(1f, (float) mc.getWindow().getHeight());
         com.mojang.math.Vector4f o = new com.mojang.math.Vector4f((float) LENS.x, (float) LENS.y, (float) LENS.z, 1f);
@@ -529,10 +562,10 @@ public class FlashlightClient {
         }
         // the whole motion of the hand (springs, breathing, swing of the head); the hand keeps it in the long-range mode too
         applyMotion(ps, equip);
-        ps.translate(slide * SLIDE_X, slide * SLIDE_Y, slide * SLIDE_Z);
+        slideOffset(ps);
 
         if (on) {
-            drawRays(ps.last().pose(), ease);
+            drawRays(ps.last().pose(), Mth.clamp(ease, 0f, 1f));
         }
 
         // Фонарик и рука — в одной системе координат, поэтому двигаются синхронно
