@@ -670,6 +670,22 @@ public class FlashlightClient {
     private static final float RAY_LEN_NORMAL = 0.72f, RAY_LEN_FOCUS = 0.72f;
     /** the long-range light: the same picture, the same place and angle, but this much narrower (1 = as wide as normal). */
     private static final float RAY_FOCUS_WIDTH = 0.38f;
+
+    /**
+     * THE RAYS OF THE ORIGINAL (cut out of screenshots of the game): two pictures, one for the normal light and one for the focused light.
+     * true = these are used; false = the old single picture (normal + the same one narrower for the focus). The colour (RAY_R/G/B) is the same
+     * as before, only the brightness is set for each picture (the pictures are not as bright as the old one).
+     */
+    private static final boolean ORIGINAL_RAYS = true;
+    private static final ResourceLocation RAY_NEW_NORMAL = new ResourceLocation(SlenderFlashlightMod.ID, "textures/effect/flashlight_ray_new_normal.png");
+    private static final ResourceLocation RAY_NEW_FOCUS = new ResourceLocation(SlenderFlashlightMod.ID, "textures/effect/flashlight_ray_new_focus.png");
+    /** size, root (the head) and tip of the visible rays, as fractions of the 768 x 768 picture: the rays go to the right from the root. */
+    private static final float[] NEW_PIC_NORMAL = {768, 768, 0.052f, 0.5f, 0.729f, 0.5f};
+    private static final float[] NEW_PIC_FOCUS = {768, 768, 0.052f, 0.5f, 0.560f, 0.5f};
+    /** the same size of a picture pixel for both: the focused rays are shorter (390 px against 520 px of the picture). */
+    private static final float RAY_LEN_NEW_NORMAL = 0.72f, RAY_LEN_NEW_FOCUS = 0.72f * 390f / 520f;
+    /** the brightness of the new pictures (RAY_TEX_ALPHA = 0.19 was for the old, denser picture: this gives the same look). */
+    private static final float RAY_NEW_ALPHA_NORMAL = 0.26f, RAY_NEW_ALPHA_FOCUS = 0.28f;
     /** how bright the rays are (0..1): raise it if they are too faint. */
     private static final float RAY_TEX_ALPHA = 0.19f;
     /**
@@ -720,11 +736,17 @@ public class FlashlightClient {
             boolean focus = pass == 1;
             float wgt = focus ? foc : 1f - foc;
             if (wgt <= 0.003f) continue;
-            RenderSystem.setShaderTexture(0, RAY_NORMAL);
             BufferBuilder bb = Tesselator.getInstance().getBuilder();
             bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR_TEX);
-            drawPic(bb, m, N_PIC, focus ? RAY_LEN_FOCUS : RAY_LEN_NORMAL,
-                    RAY_TEX_ALPHA * visible * wgt, 0f, focus ? RAY_FOCUS_WIDTH : 1f);
+            if (ORIGINAL_RAYS) {
+                RenderSystem.setShaderTexture(0, focus ? RAY_NEW_FOCUS : RAY_NEW_NORMAL);
+                drawPic(bb, m, focus ? NEW_PIC_FOCUS : NEW_PIC_NORMAL, focus ? RAY_LEN_NEW_FOCUS : RAY_LEN_NEW_NORMAL,
+                        (focus ? RAY_NEW_ALPHA_FOCUS : RAY_NEW_ALPHA_NORMAL) * visible * wgt, 0f, 1f);
+            } else {
+                RenderSystem.setShaderTexture(0, RAY_NORMAL);
+                drawPic(bb, m, N_PIC, focus ? RAY_LEN_FOCUS : RAY_LEN_NORMAL,
+                        RAY_TEX_ALPHA * visible * wgt, 0f, focus ? RAY_FOCUS_WIDTH : 1f);
+            }
             BufferUploader.drawWithShader(bb.end());
         }
         RenderSystem.enableCull();
