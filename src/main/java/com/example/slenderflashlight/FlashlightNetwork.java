@@ -66,7 +66,7 @@ public final class FlashlightNetwork {
                 if (player == null) return;
                 CompoundTag data = player.getPersistentData();
                 data.putInt(STATE_KEY, Math.max(0, Math.min(2, message.state)));
-                data.putLong(TIME_KEY, player.level.getGameTime());
+                data.putLong(TIME_KEY, player.level().getGameTime());
             });
             context.setPacketHandled(true);
         }

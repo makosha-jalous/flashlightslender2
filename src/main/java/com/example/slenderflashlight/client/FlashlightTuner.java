@@ -2,7 +2,7 @@ package com.example.slenderflashlight.client;
 
 import com.example.slenderflashlight.SlenderFlashlightMod;
 import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractSliderButton;
@@ -133,19 +133,19 @@ public class FlashlightTuner {
             for (int i = 0; i < 7; i++) {
                 final int idx = i;
                 int y = y0 + i * 22;
-                addRenderableWidget(new Button(x0, y, 20, 20, Component.literal("-"), b -> nudge(idx, -1)));
+                addRenderableWidget(Button.builder(Component.literal("-"), b -> nudge(idx, -1)).bounds(x0, y, 20, 20).build());
                 sliders[i] = new PoseSlider(x0 + 22, y, 150, 20, i, p[i]);
                 addRenderableWidget(sliders[i]);
-                addRenderableWidget(new Button(x0 + 174, y, 20, 20, Component.literal("+"), b -> nudge(idx, 1)));
+                addRenderableWidget(Button.builder(Component.literal("+"), b -> nudge(idx, 1)).bounds(x0 + 174, y, 20, 20).build());
             }
             int by = y0 + 7 * 22 + 4;
-            addRenderableWidget(new Button(x0, by, 62, 20, Component.literal("Save"), b -> status = save()));
-            addRenderableWidget(new Button(x0 + 66, by, 62, 20, Component.literal("Reset"), b -> {
-                FlashlightClient.setPose(FlashlightClient.defaultPose());
+            addRenderableWidget(Button.builder(Component.literal("Save"), b -> status = save()).bounds(x0, by, 62, 20).build());
+            addRenderableWidget(Button.builder(Component.literal("Reset"), b -> {
+                FlashlightClient.setPose(FlashlightClient.defaultPose().bounds(x0 + 66, by, 62, 20).build());
                 for (PoseSlider s : sliders) s.sync();
                 status = "Back to the values written in the code";
             }));
-            addRenderableWidget(new Button(x0 + 132, by, 62, 20, Component.literal("Close"), b -> onClose()));
+            addRenderableWidget(Button.builder(Component.literal("Close"), b -> onClose()).bounds(x0 + 132, by, 62, 20).build());
         }
 
         private void nudge(int i, int dir) {
@@ -166,12 +166,12 @@ public class FlashlightTuner {
         }
 
         @Override
-        public void render(PoseStack ps, int mx, int my, float pt) {
+        public void render(GuiGraphics g, int mx, int my, float pt) {
             // no dark background: the hand must stay visible
-            fill(ps, 2, 2, 200, 18 + 7 * 22 + 4 + 36, 0x99000000);
-            drawString(ps, this.font, "Flashlight tuner  (Shift on +/- = x10)", 6, 6, 0xFFFFFF);
-            drawString(ps, this.font, status, 6, 18 + 7 * 22 + 28, 0xAAFFAA);
-            super.render(ps, mx, my, pt);
+            g.fill(2, 2, 200, 18 + 7 * 22 + 4 + 36, 0x99000000);
+            g.drawString(this.font, "Flashlight tuner  (Shift on +/- = x10)", 6, 6, 0xFFFFFF);
+            g.drawString(this.font, status, 6, 18 + 7 * 22 + 28, 0xAAFFAA);
+            super.render(g, mx, my, pt);
         }
     }
 

@@ -86,7 +86,7 @@ public class FlashlightLight {
     }
 
     private static void update(ServerPlayer p, long now) {
-        ServerLevel lvl = p.getLevel();
+        ServerLevel lvl = p.serverLevel();
         Track tr = TRACKS.get(p.getUUID());
         if (tr != null && tr.level != lvl) {
             clear(tr);
@@ -122,7 +122,7 @@ public class FlashlightLight {
                     .add(look.scale(d))
                     .add(right.scale(Math.cos(angle) * off))
                     .add(axisUp.scale(Math.sin(angle) * off));
-            BlockPos pos = new BlockPos(v.x, v.y, v.z);
+            BlockPos pos = BlockPos.containing(v.x, v.y, v.z);
             if (!lvl.isLoaded(pos)) continue;
             wanted.merge(pos.immutable(), LEVEL[i], Math::max);
         }

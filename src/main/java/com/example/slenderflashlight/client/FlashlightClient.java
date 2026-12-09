@@ -10,8 +10,8 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import com.mojang.math.Matrix4f;
-import com.mojang.math.Vector3f;
+import org.joml.Matrix4f;
+import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.GameRenderer;
@@ -215,17 +215,17 @@ public class FlashlightClient {
 
     private static void applyFlashTransform(PoseStack ps) {
         ps.translate(FLASH_X, FLASH_Y, FLASH_Z);
-        ps.mulPose(Vector3f.YP.rotationDegrees(FLASH_YAW));
-        ps.mulPose(Vector3f.XP.rotationDegrees(FLASH_PITCH));
-        ps.mulPose(Vector3f.ZP.rotationDegrees(FLASH_ROLL));
+        ps.mulPose(Axis.YP.rotationDegrees(FLASH_YAW));
+        ps.mulPose(Axis.XP.rotationDegrees(FLASH_PITCH));
+        ps.mulPose(Axis.ZP.rotationDegrees(FLASH_ROLL));
         ps.scale(FLASH_SCALE, FLASH_SCALE, FLASH_SCALE);
     }
 
     private static Vec3 toRig(double x, double y, double z) {
         PoseStack tmp = new PoseStack();
         applyFlashTransform(tmp);
-        com.mojang.math.Vector4f v = new com.mojang.math.Vector4f((float) x, (float) y, (float) z, 1f);
-        v.transform(tmp.last().pose());
+        org.joml.Vector4f v = new org.joml.Vector4f((float) x, (float) y, (float) z, 1f);
+        tmp.last().pose().transform(v);
         return new Vec3(v.x(), v.y(), v.z());
     }
 
@@ -329,8 +329,8 @@ public class FlashlightClient {
         sigMode = true;                       // the breathing is left out of the number for the shader while the player stands still
         applyMotion(t, 0f);
         sigMode = false;
-        com.mojang.math.Vector4f v = new com.mojang.math.Vector4f((float) LENS.x, (float) LENS.y, (float) LENS.z, 1f);
-        v.transform(t.last().pose());
+        org.joml.Vector4f v = new org.joml.Vector4f((float) LENS.x, (float) LENS.y, (float) LENS.z, 1f);
+        t.last().pose().transform(v);
         // how far the lens moved SIDEWAYS ON THE SCREEN, written in the old units (the pack was tuned for a lens 1.509 deep),
         // so it does not matter where the model stands
         float restD = Math.max(0.05f, (float) -LENS.z), curD = Math.max(0.05f, -v.z());
@@ -386,7 +386,7 @@ public class FlashlightClient {
 
         // Ходьба / бег: амплитуда и скорость плавно нарастают и затухают
         double speed = p.getDeltaMovement().horizontalDistance();
-        boolean moving = p.isOnGround() && speed > 0.04;
+        boolean moving = p.onGround() && speed > 0.04;
         boolean running = moving && p.isSprinting();
         float k = 1f - (float) Math.exp(-dt * 7f);
         moveAmt += ((moving ? 1f : 0f) - moveAmt) * k;
@@ -394,7 +394,7 @@ public class FlashlightClient {
         boolean sprinting = SPRINT_ENABLED && running && isSprintMode(p);
         sprintAmt += ((sprinting ? 1f : 0f) - sprintAmt) * k;
         HandMotion.setSprint(sprinting);
-        boolean calm = REST_FREEZE && !moving && moveAmt < 0.05f && p.isOnGround();
+        boolean calm = REST_FREEZE && !moving && moveAmt < 0.05f && p.onGround();
         breathSig += ((calm ? 0f : 1f) - breathSig) * (1f - (float) Math.exp(-dt * (calm ? 6f : 12f)));
         // fixed pace (the camera always gives Slowness II walking / Slowness I running): 1.5 s and 0.5 s per swing
         if (moving) phase += dt * Mth.lerp(sprintAmt, Mth.lerp(runAmt, WALK_RATE, RUN_RATE), SPRINT_RATE);
@@ -407,10 +407,10 @@ public class FlashlightClient {
         float fwd = (float) (dm.x * -Math.sin(rad) + dm.z * Math.cos(rad)) * 20f;
         float right = (float) (dm.x * -Math.cos(rad) + dm.z * -Math.sin(rad)) * 20f;
         // up: in the air the real fall / jump speed; on the ground only the climbing (the constant pull of the gravity is not a fall)
-        float up = p.isOnGround() ? (float) (p.getY() - p.yo) * 20f : (float) dm.y * 20f;
-        boolean sprint = p.isSprinting() && (speed > 0.04 || !p.isOnGround());
+        float up = p.onGround() ? (float) (p.getY() - p.yo) * 20f : (float) dm.y * 20f;
+        boolean sprint = p.isSprinting() && (speed > 0.04 || !p.onGround());
         HandMotion.setViewPitch(-pitch);
-        HandMotion.update(dt, fwd, right, up, p.isOnGround(), sprint, dy, -dp);
+        HandMotion.update(dt, fwd, right, up, p.onGround(), sprint, dy, -dp);
         HandMotion.pose(hp);
     }
 
@@ -455,31 +455,31 @@ public class FlashlightClient {
 
         // the position spring: x right, y up, z FORWARD in the original = -z here
         ps.translate(bx + hp[0] + wx, by + hp[1] + wy - equip * 0.6f, -hp[2]);
-        ps.mulPose(Vector3f.ZP.rotationDegrees(bRoll));
-        ps.mulPose(Vector3f.XP.rotationDegrees(kick * 4f + bPitch));
+        ps.mulPose(Axis.ZP.rotationDegrees(bRoll));
+        ps.mulPose(Axis.XP.rotationDegrees(kick * 4f + bPitch));
         // WAVE, part 1: the step lifts the forearm (a turn about the left-right axis through the elbow; positive = the tip goes up)
         if (WAVE_ENABLED && moveAmt > 0.001f) {
             float walkOnly = 1f - runAmt;                      // no nodding in the run and in the sprint
             float lift = (float) Math.cos(2 * phase) * WAVE_FOREARM_DEG * walkOnly * moveAmt;
             ps.translate(ELBOW.x, ELBOW.y, ELBOW.z);
-            ps.mulPose(Vector3f.XP.rotationDegrees(lift));       // about the left-right axis: positive = the front goes UP
+            ps.mulPose(Axis.XP.rotationDegrees(lift));       // about the left-right axis: positive = the front goes UP
             ps.translate(-ELBOW.x, -ELBOW.y, -ELBOW.z);
         }
         // the rotation spring about the wrist. Original's signs: Y + = turns to the right, X + = the top goes left, Z + = the front goes up
         ps.translate(WRIST.x, WRIST.y, WRIST.z);
-        ps.mulPose(Vector3f.YP.rotationDegrees(-hp[4] * HEAD_TURN_SCALE));
-        ps.mulPose(Vector3f.ZP.rotationDegrees(hp[3] * HEAD_TURN_SCALE));
-        ps.mulPose(Vector3f.XP.rotationDegrees(hp[5] * HEAD_TURN_SCALE));
+        ps.mulPose(Axis.YP.rotationDegrees(-hp[4] * HEAD_TURN_SCALE));
+        ps.mulPose(Axis.ZP.rotationDegrees(hp[3] * HEAD_TURN_SCALE));
+        ps.mulPose(Axis.XP.rotationDegrees(hp[5] * HEAD_TURN_SCALE));
         // WALKING and RUNNING: the head of the flashlight swings from side to side (smaller when walking); the cone of light follows it
         if (moveAmt > 0.001f) {
             float sw = (float) Math.sin(WAVE_ENABLED ? phase - WAVE_SIDE_LAG * (1f - runAmt) : phase) * moveAmt;
-            ps.mulPose(Vector3f.YP.rotationDegrees(-sw * Mth.lerp(runAmt, WALK_HEAD_YAW, RUN_HEAD_YAW * RUN_SWING_GAIN) * sprintMul * HEAD_TURN_SCALE));
-            if (!NO_ROLL) ps.mulPose(Vector3f.ZP.rotationDegrees(sw * Mth.lerp(runAmt, WALK_HEAD_ROLL, RUN_HEAD_ROLL) * sprintMul * HEAD_TURN_SCALE));
+            ps.mulPose(Axis.YP.rotationDegrees(-sw * Mth.lerp(runAmt, WALK_HEAD_YAW, RUN_HEAD_YAW * RUN_SWING_GAIN) * sprintMul * HEAD_TURN_SCALE));
+            if (!NO_ROLL) ps.mulPose(Axis.ZP.rotationDegrees(sw * Mth.lerp(runAmt, WALK_HEAD_ROLL, RUN_HEAD_ROLL) * sprintMul * HEAD_TURN_SCALE));
         }
         // WAVE, part 2: the lift reaches the tip LATER: the flashlight nods about the wrist, late by WAVE_LAG
         if (WAVE_ENABLED && moveAmt > 0.001f) {
             float nod = (float) Math.cos(2 * phase - WAVE_LAG) * WAVE_TIP_DEG * (1f - runAmt) * moveAmt;
-            ps.mulPose(Vector3f.XP.rotationDegrees(nod));
+            ps.mulPose(Axis.XP.rotationDegrees(nod));
         }
         ps.translate(-WRIST.x, -WRIST.y, -WRIST.z);
     }
@@ -494,8 +494,8 @@ public class FlashlightClient {
         float ty = -Math.abs(Mth.cos(f1 * pi) * f2);
         float rz = Mth.sin(f1 * pi) * f2 * 3.0f;
         float rx = Math.abs(Mth.cos(f1 * pi - 0.2f) * f2) * 5.0f;
-        ps.mulPose(Vector3f.XP.rotationDegrees(-rx));
-        ps.mulPose(Vector3f.ZP.rotationDegrees(-rz));
+        ps.mulPose(Axis.XP.rotationDegrees(-rx));
+        ps.mulPose(Axis.ZP.rotationDegrees(-rz));
         ps.translate(-tx, -ty, 0.0);
     }
 
@@ -513,11 +513,11 @@ public class FlashlightClient {
         slideOffset(cur);
         float tanH = (float) Math.tan(Math.toRadians(35.0));
         float aspect = (float) mc.getWindow().getWidth() / Math.max(1f, (float) mc.getWindow().getHeight());
-        com.mojang.math.Vector4f o = new com.mojang.math.Vector4f((float) LENS.x, (float) LENS.y, (float) LENS.z, 1f);
-        com.mojang.math.Vector4f d = new com.mojang.math.Vector4f(0f, 0f, -1f, 0f);
+        org.joml.Vector4f o = new org.joml.Vector4f((float) LENS.x, (float) LENS.y, (float) LENS.z, 1f);
+        org.joml.Vector4f d = new org.joml.Vector4f(0f, 0f, -1f, 0f);
         Matrix4f m = cur.last().pose();
-        o.transform(m);
-        d.transform(m);
+        m.transform(o);
+        m.transform(d);
         float od = Math.max(0.05f, -o.z());
         float dd = Math.max(0.05f, -d.z());
         return new float[]{
@@ -574,8 +574,8 @@ public class FlashlightClient {
         // Фонарик и рука — в одной системе координат, поэтому двигаются синхронно
         ps.pushPose();
         applyFlashTransform(ps);
-        mc.getItemRenderer().renderStatic(stack, ItemTransforms.TransformType.NONE, light,
-                OverlayTexture.NO_OVERLAY, ps, buf, 0);
+        mc.getItemRenderer().renderStatic(stack, net.minecraft.world.item.ItemDisplayContext.NONE, light,
+                OverlayTexture.NO_OVERLAY, ps, buf, null, 0);
         if (buf instanceof MultiBufferSource.BufferSource bs) {
             bs.endBatch();
         }
@@ -583,7 +583,7 @@ public class FlashlightClient {
         BakedModel handModel = HAND_FROM_MODEL ? handModel(mc) : null;
         captureMask(mc, stack, handModel, ps);
         if (handModel != null) {
-            mc.getItemRenderer().render(stack, ItemTransforms.TransformType.NONE, false, ps, buf, light,
+            mc.getItemRenderer().render(stack, net.minecraft.world.item.ItemDisplayContext.NONE, false, ps, buf, light,
                     OverlayTexture.NO_OVERLAY, handModel);
             if (buf instanceof MultiBufferSource.BufferSource bs2) {
                 bs2.endBatch();
@@ -621,8 +621,8 @@ public class FlashlightClient {
             for (BakedModel bm : models) {
                 if (bm == null) continue;
                 PoseStack t = new PoseStack();
-                t.last().pose().multiply(ps.last().pose());
-                bm.getTransforms().getTransform(ItemTransforms.TransformType.NONE).apply(false, t);
+                t.last().pose().mul(ps.last().pose());
+                bm.getTransforms().getTransform(net.minecraft.world.item.ItemDisplayContext.NONE).apply(false, t);
                 t.translate(-0.5, -0.5, -0.5);
                 Matrix4f mv = t.last().pose();
                 java.util.List<net.minecraft.client.renderer.block.model.BakedQuad> quads = new java.util.ArrayList<>(bm.getQuads(null, null, rnd));
@@ -633,10 +633,10 @@ public class FlashlightClient {
                     float[] tmp = new float[8];
                     boolean ok = true;
                     for (int i = 0; i < 4 && ok; i++) {
-                        com.mojang.math.Vector4f p = new com.mojang.math.Vector4f(
+                        org.joml.Vector4f p = new org.joml.Vector4f(
                                 Float.intBitsToFloat(v[i * 8]), Float.intBitsToFloat(v[i * 8 + 1]), Float.intBitsToFloat(v[i * 8 + 2]), 1f);
-                        p.transform(mv);
-                        p.transform(proj);
+                        mv.transform(p);
+                        proj.transform(p);
                         if (p.w() < 0.05f) { ok = false; break; }
                         tmp[i * 2] = p.x() / p.w();
                         tmp[i * 2 + 1] = p.y() / p.w();
@@ -716,8 +716,8 @@ public class FlashlightClient {
         float[][] uv = {{0f, 0f}, {1f, 0f}, {1f, 1f}, {0f, 1f}};
         // THE PICTURE ONLY FOLLOWS THE HEAD: it is a flat picture facing the screen (it is not turned or tilted with the hand), its size on the screen
         // does not change with the distance. Only the place of the lens is taken from the motion of the hand.
-        com.mojang.math.Vector4f pc = new com.mojang.math.Vector4f((float) LENS.x, (float) LENS.y, (float) LENS.z, 1f);
-        pc.transform(m);
+        org.joml.Vector4f pc = new org.joml.Vector4f((float) LENS.x, (float) LENS.y, (float) LENS.z, 1f);
+        m.transform(pc);
         float sc = ORIGINAL_RAYS ? Math.max(0.05f, -pc.z()) / (float) depth : 1f;
         // the axis of the rays inside the picture (root -> tip), to make the picture narrower ACROSS it
         float axx = dxp / lenPx, axy = -dyp / lenPx;
