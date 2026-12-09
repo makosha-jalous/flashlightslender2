@@ -141,10 +141,10 @@ public class FlashlightTuner {
             int by = y0 + 7 * 22 + 4;
             addRenderableWidget(Button.builder(Component.literal("Save"), b -> status = save()).bounds(x0, by, 62, 20).build());
             addRenderableWidget(Button.builder(Component.literal("Reset"), b -> {
-                FlashlightClient.setPose(FlashlightClient.defaultPose().bounds(x0 + 66, by, 62, 20).build());
+                FlashlightClient.setPose(FlashlightClient.defaultPose());
                 for (PoseSlider s : sliders) s.sync();
                 status = "Back to the values written in the code";
-            }));
+            }).bounds(x0 + 66, by, 62, 20).build());
             addRenderableWidget(Button.builder(Component.literal("Close"), b -> onClose()).bounds(x0 + 132, by, 62, 20).build());
         }
 
