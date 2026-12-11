@@ -2,7 +2,8 @@ package com.example.slenderflashlight.client;
 
 import com.example.slenderflashlight.SlenderFlashlightMod;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.ModelEvent;
+import net.minecraftforge.client.event.ModelRegistryEvent;
+import net.minecraftforge.client.model.ForgeModelBakery;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -12,7 +13,7 @@ public final class FlashlightModels {
     private FlashlightModels() {}
 
     @SubscribeEvent
-    public static void onRegisterAdditional(ModelEvent.RegisterAdditional event) {
-        event.register(FlashlightClient.HAND_MODEL);
+    public static void onRegisterAdditional(ModelRegistryEvent event) {
+        ForgeModelBakery.addSpecialModel(FlashlightClient.HAND_MODEL);
     }
 }

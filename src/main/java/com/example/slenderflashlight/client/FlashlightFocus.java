@@ -118,9 +118,9 @@ public class FlashlightFocus {
             "acacia_planks", "acacia_log", "stripped_acacia_log", "acacia_wood",
             "stripped_acacia_wood", "acacia_slab", "acacia_stairs", "dark_oak_planks",
             "dark_oak_log", "stripped_dark_oak_log", "dark_oak_wood", "stripped_dark_oak_wood",
-            "dark_oak_slab", "dark_oak_stairs", "mangrove_planks", "mangrove_log",
-            "stripped_mangrove_log", "mangrove_wood", "stripped_mangrove_wood", "mangrove_slab",
-            "mangrove_stairs"
+            "dark_oak_slab", "dark_oak_stairs", "crimson_planks", "crimson_slab",
+            "crimson_stairs", "warped_planks", "warped_slab", "warped_stairs",
+            "crimson_fence"
     };
     private static Item[] yItems;
     private static java.util.Set<Item> ySet;
@@ -183,7 +183,7 @@ public class FlashlightFocus {
         for (Item m : MARKERS) set.add(m);
         for (int i = 0; i < arr.length; i++) {
             Item it = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(new ResourceLocation("minecraft", EXACT_NAMES[i]));
-            if (it == null || it == Items.AIR) it = Items.BARRIER;      // never happens in 1.19.2; keeps the code safe
+            if (it == null || it == Items.AIR) it = Items.BARRIER;      // never happens in 1.18.2; keeps the code safe
             arr[i] = it;
             set.add(it);
         }
@@ -239,7 +239,7 @@ public class FlashlightFocus {
 
     /** A click of the left button does not hit or break anything while the flashlight is held. */
     @SubscribeEvent
-    public static void onInteract(InputEvent.InteractionKeyMappingTriggered e) {
+    public static void onInteract(InputEvent.ClickInputEvent e) {
         Minecraft mc = Minecraft.getInstance();
         if (e.isAttack() && mc.player != null && flashlightInHand(mc.player)) {
             e.setCanceled(true);
@@ -332,7 +332,8 @@ public class FlashlightFocus {
 
     /** the interface is about to be drawn: the real off hand item comes back. */
     @SubscribeEvent
-    public static void onGuiStart(net.minecraftforge.client.event.RenderGuiEvent.Pre e) {
+    public static void onGuiStart(net.minecraftforge.client.event.RenderGameOverlayEvent.Pre e) {
+        if (e.getType() != net.minecraftforge.client.event.RenderGameOverlayEvent.ElementType.ALL) return;
         endWindow(Minecraft.getInstance().player);
     }
 

@@ -9,9 +9,10 @@ import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextComponent;
+import net.minecraftforge.client.ClientRegistry;
 import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -64,7 +65,7 @@ public class FlashlightTuner {
         Minecraft mc = Minecraft.getInstance();
         mc.keyboardHandler.setClipboard(text);
         if (mc.player != null) {
-            mc.player.displayClientMessage(Component.literal("[Tuner] saved (also in the clipboard):\n" + text), false);
+            mc.player.displayClientMessage(new TextComponent("[Tuner] saved (also in the clipboard):\n" + text), false);
         }
         return "Saved: config/slenderflashlight_pose.txt + clipboard";
     }
@@ -90,12 +91,8 @@ public class FlashlightTuner {
     @Mod.EventBusSubscriber(modid = SlenderFlashlightMod.ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
     public static class ModEvents {
         @SubscribeEvent
-        public static void keys(RegisterKeyMappingsEvent e) {
-            e.register(KEY);
-        }
-
-        @SubscribeEvent
         public static void setup(FMLClientSetupEvent e) {
+            ClientRegistry.registerKeyBinding(KEY);
             e.enqueueWork(FlashlightTuner::load);
         }
     }
@@ -118,7 +115,7 @@ public class FlashlightTuner {
         private String status = "";
 
         TunerScreen() {
-            super(Component.literal("Flashlight pose"));
+            super(new TextComponent("Flashlight pose"));
         }
 
         @Override
@@ -133,19 +130,19 @@ public class FlashlightTuner {
             for (int i = 0; i < 7; i++) {
                 final int idx = i;
                 int y = y0 + i * 22;
-                addRenderableWidget(new Button(x0, y, 20, 20, Component.literal("-"), b -> nudge(idx, -1)));
+                addRenderableWidget(new Button(x0, y, 20, 20, new TextComponent("-"), b -> nudge(idx, -1)));
                 sliders[i] = new PoseSlider(x0 + 22, y, 150, 20, i, p[i]);
                 addRenderableWidget(sliders[i]);
-                addRenderableWidget(new Button(x0 + 174, y, 20, 20, Component.literal("+"), b -> nudge(idx, 1)));
+                addRenderableWidget(new Button(x0 + 174, y, 20, 20, new TextComponent("+"), b -> nudge(idx, 1)));
             }
             int by = y0 + 7 * 22 + 4;
-            addRenderableWidget(new Button(x0, by, 62, 20, Component.literal("Save"), b -> status = save()));
-            addRenderableWidget(new Button(x0 + 66, by, 62, 20, Component.literal("Reset"), b -> {
+            addRenderableWidget(new Button(x0, by, 62, 20, new TextComponent("Save"), b -> status = save()));
+            addRenderableWidget(new Button(x0 + 66, by, 62, 20, new TextComponent("Reset"), b -> {
                 FlashlightClient.setPose(FlashlightClient.defaultPose());
                 for (PoseSlider s : sliders) s.sync();
                 status = "Back to the values written in the code";
             }));
-            addRenderableWidget(new Button(x0 + 132, by, 62, 20, Component.literal("Close"), b -> onClose()));
+            addRenderableWidget(new Button(x0 + 132, by, 62, 20, new TextComponent("Close"), b -> onClose()));
         }
 
         private void nudge(int i, int dir) {
@@ -179,7 +176,7 @@ public class FlashlightTuner {
         private final int idx;
 
         PoseSlider(int x, int y, int w, int h, int idx, float v) {
-            super(x, y, w, h, Component.empty(), norm(idx, v));
+            super(x, y, w, h, TextComponent.EMPTY, norm(idx, v));
             this.idx = idx;
             updateMessage();
         }
@@ -196,7 +193,7 @@ public class FlashlightTuner {
         @Override
         protected void updateMessage() {
             float v = FlashlightClient.getPose()[idx];
-            setMessage(Component.literal(String.format(Locale.ROOT, "%s: %.3f", LABELS[idx], v)));
+            setMessage(new TextComponent(String.format(Locale.ROOT, "%s: %.3f", LABELS[idx], v)));
         }
 
         @Override

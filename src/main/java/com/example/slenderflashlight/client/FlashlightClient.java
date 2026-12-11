@@ -5,7 +5,6 @@ import com.example.slenderflashlight.SlenderFlashlightMod;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
@@ -302,7 +301,7 @@ public class FlashlightClient {
             float sh = d[i + 3] * lightFactor;
             bb.vertex(m, d[i], d[i + 1], d[i + 2]).color(HAND_R * sh, HAND_G * sh, HAND_B * sh, 1f).endVertex();
         }
-        BufferUploader.drawWithShader(bb.end());
+        Tesselator.getInstance().end();
         RenderSystem.enableCull();
     }
 
@@ -539,7 +538,7 @@ public class FlashlightClient {
 
         boolean on = FlashlightItem.isOn(stack);
         if (preUpdated) preUpdated = false;        // already moved this frame (before the world was drawn)
-        else updateSway(pl, e.getPartialTick(), on);
+        else updateSway(pl, e.getPartialTicks(), on);
         long nowH = System.nanoTime();
         if (nowH - lastHeldNs > 200_000_000L) heldTime = 0f;
         heldTime += Math.min(0.05f, (nowH - lastHeldNs) / 1e9f);
@@ -560,8 +559,8 @@ public class FlashlightClient {
         float slide = 1f - ease;
 
         ps.pushPose();
-        if (mc.options.bobView().get()) {
-            cancelVanillaBob(ps, pl, e.getPartialTick());
+        if (mc.options.bobView) {
+            cancelVanillaBob(ps, pl, e.getPartialTicks());
         }
         // the whole motion of the hand (springs, breathing, swing of the head); the hand keeps it in the long-range mode too
         applyMotion(ps, equip);
@@ -617,7 +616,7 @@ public class FlashlightClient {
             float[] out = new float[8 * 600];
             int n = 0;
             BakedModel[] models = {mc.getItemRenderer().getModel(stack, mc.level, mc.player, 0), hand};
-            net.minecraft.util.RandomSource rnd = net.minecraft.util.RandomSource.create(42L);
+            java.util.Random rnd = new java.util.Random(42L);
             for (BakedModel bm : models) {
                 if (bm == null) continue;
                 PoseStack t = new PoseStack();
@@ -763,7 +762,7 @@ public class FlashlightClient {
                 drawPic(bb, m, N_PIC, focus ? RAY_LEN_FOCUS : RAY_LEN_NORMAL,
                         RAY_TEX_ALPHA * visible * wgt, 0f, focus ? RAY_FOCUS_WIDTH : 1f);
             }
-            BufferUploader.drawWithShader(bb.end());
+            Tesselator.getInstance().end();
         }
         RenderSystem.enableCull();
         RenderSystem.depthMask(true);
