@@ -525,6 +525,39 @@ public class FlashlightClient {
                 d.x() / dd / (tanH * aspect), d.y() / dd / tanH};
     }
 
+    // ---- the zoom of the camera mod (read by reflection; without the camera mod nothing changes) ----
+    private static java.lang.reflect.Method camActive, camZoom;
+    private static boolean camLooked;
+    /** the zoom of the camera mod: the field of view is divided by 1 + (ZOOM_MAX - 1) * zoom, ZOOM_MAX of the camera mod = 3.5. */
+    private static final float CAM_ZOOM_MAX = 3.5f;
+    /** the field of view of the hand projection (degrees): see track(). */
+    private static final double HAND_FOV = 70.0;
+
+    /** how much bigger the picture of the hand becomes (1 = no zoom): tan(fov / 2) / tan(fov / 2 / k). */
+    private static float cameraZoomMagnification(float pt) {
+        if (!camLooked) {
+            camLooked = true;
+            try {
+                camActive = Class.forName("com.example.slendercam.client.CameraHud").getMethod("active");
+                camZoom = Class.forName("com.example.slendercam.client.CameraEffects").getMethod("zoom", float.class);
+            } catch (Throwable t) {
+                camActive = null;
+                camZoom = null;
+            }
+        }
+        if (camActive == null || camZoom == null) return 1f;
+        try {
+            if (!Boolean.TRUE.equals(camActive.invoke(null))) return 1f;
+            float z = ((Number) camZoom.invoke(null, pt)).floatValue();
+            if (z <= 0.001f) return 1f;
+            double k = 1.0 + (CAM_ZOOM_MAX - 1.0) * Math.min(1.0, z);
+            double half = Math.toRadians(HAND_FOV * 0.5);
+            return (float) (Math.tan(half) / Math.tan(half / k));
+        } catch (Throwable t) {
+            return 1f;
+        }
+    }
+
     @SubscribeEvent
     public static void onRenderHand(RenderHandEvent e) {
         ItemStack stack = e.getItemStack();
@@ -560,6 +593,9 @@ public class FlashlightClient {
         float slide = 1f - ease;
 
         ps.pushPose();
+        // the zoom of the camera mod: the picture comes closer, so the hand and the rays (not the light) drift out of the frame by perspective
+        float zoomMag = cameraZoomMagnification(e.getPartialTick());
+        if (zoomMag > 1.001f) ps.scale(zoomMag, zoomMag, 1f);
         if (mc.options.bobView().get()) {
             cancelVanillaBob(ps, pl, e.getPartialTick());
         }
