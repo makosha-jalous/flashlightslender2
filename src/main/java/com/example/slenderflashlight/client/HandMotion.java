@@ -103,7 +103,7 @@ final class HandMotion {
     static void setSprint(boolean on) { inSprint = on; }
 
     /** how much stronger / weaker the bob of the walk and of the run is (1 = as the formulas of the original give). */
-    static final float WALK_BOB_GAIN = 0.400f;
+    static final float WALK_BOB_GAIN = 0.450f;
     static final float RUN_BOB_GAIN = 1.650f;
 
     /**
