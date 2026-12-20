@@ -91,26 +91,26 @@ final class HandMotion {
             new float[]{0.7f, 0.7f, 1.4f, 0.99f}, new float[]{35f, 10f, -10f, -0.1f}, 0.3f,
             new float[]{1.2f, 1.0f, 0.0f}, new float[]{0.3f, 1.0f, 1.5f}, new float[]{1.0f, -0.5f, -3.0f}, 0.5f,
             new float[]{0.5f, 0.75f, 0.5f}, 1.0f);
-    static final float SPRINT_BOB_GAIN = 1.0f;
+    static final float SPRINT_BOB_GAIN = 1.500f;
     private static boolean inSprint;
     /** NEW: the bob of the original also rolls the flashlight about its own axis (x force); 0 = never (1 = as in the formulas). */
     static final float BOB_ROLL_GAIN = 0.0f;
     /** NEW: the nodding of the bob (up-down) in the run and in the sprint; 0 = none (the hand only swings left / right). The walk keeps its nodding. */
-    static final float RUN_NOD_GAIN = 0.0f;
+    static final float RUN_NOD_GAIN = 0.000f;
     /** NEW: nodding of the head in the WALK (1 = as before). Smaller = the head lifts less, the forearm leads (as in the original video). */
-    static final float WALK_NOD_GAIN = 0.35f;
+    static final float WALK_NOD_GAIN = 0.350f;
     /** called every frame by the flashlight: the run is a sprint now. */
     static void setSprint(boolean on) { inSprint = on; }
 
     /** how much stronger / weaker the bob of the walk and of the run is (1 = as the formulas of the original give). */
-    static final float WALK_BOB_GAIN = 1.0f;
-    static final float RUN_BOB_GAIN = 1.0f;
+    static final float WALK_BOB_GAIN = 0.400f;
+    static final float RUN_BOB_GAIN = 1.650f;
 
     /**
      * The rest pose of the RUN against the walk (x right, y up, z forward, blocks): lower and closer to the player.
      * GUESS: the walk preset is not known; Run.txt has the offset y -0.2, z 0.3 (the walk of the stock game: y -0.15, z -0.15).
      */
-    static final float[] RUN_REST = {0.0f, -0.025f, -0.03f};
+    static final float[] RUN_REST = {0.0f, -0.0250f, 0.2500f};
 
     /** raw mouse counts of the original per degree of turning here (guess: the scale of the mouse is not in the files). */
     static final float MOUSE_UNITS_PER_DEG = 1.0f;
