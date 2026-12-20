@@ -230,8 +230,10 @@ final class HandMotion {
         // the weapon's own axes: x = forward, y = up, z = left
         float lx = vF / 60f, lz = vL / 60f;
         float mx = clamp(yawDeg * MOUSE_UNITS_PER_DEG, MOUSE_MAX), my = clamp(pitchDeg * MOUSE_UNITS_PER_DEG, MOUSE_MAX);
-        rot.addForce(my * (p.lookSway[1] * 0.025f) * PITCH_ROLL_GAIN, mx * (p.lookSway[0] * -0.025f),
-                mx * (p.lookSway[2] * -0.025f) - my * 0.03f * PITCH_TILT_GAIN);
+        // the tilt of the hand when the view turns is the SAME in the walk, the run and the sprint (the one of the WALK: the run used a stronger one and the hand slid off its place)
+        float[] ls = WALK.lookSway;
+        rot.addForce(my * (ls[1] * 0.025f) * PITCH_ROLL_GAIN, mx * (ls[0] * -0.025f),
+                mx * (ls[2] * -0.025f) - my * 0.03f * PITCH_TILT_GAIN);
         float ax = p.fallSway[0] * (vU * 0.005f), ay = p.fallSway[1] * (vU * 0.005f), az = p.fallSway[2] * (vU * 0.005f);
         if (inGround) { ax *= p.slope; ay *= p.slope; az *= p.slope; }
         rot.addForce(ax, ay, Math.max(0f, az));

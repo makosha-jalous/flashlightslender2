@@ -42,13 +42,13 @@ public class FlashlightClient {
 
     // ---------- положение фонарика (как было) ----------
     // fitted by computer to the screenshot of the original game for flashlight_mesh_with_hand5 (rough: tune these 6 numbers by eye in the game)
-    private static float FLASH_X = 2.0279f;
-    private static float FLASH_Y = -0.9814f;
-    private static float FLASH_Z = -0.8573f;
+    private static float FLASH_X = 2.1780f;
+    private static float FLASH_Y = -1.0390f;
+    private static float FLASH_Z = -0.8570f;
     private static float FLASH_SCALE = 2.1000f;
-    private static float FLASH_YAW = -24.5423f;
-    private static float FLASH_PITCH = -6.9507f;
-    private static float FLASH_ROLL = 21.7465f;
+    private static float FLASH_YAW = -22.2320f;
+    private static float FLASH_PITCH = -10.9860f;
+    private static float FLASH_ROLL = 13.8660f;
     /** running: how far the head swings from side to side (degrees about the wrist). Minus sign = the other direction. */
     /** how strong the TURNS of the flashlight head are (left-right, up-down, roll): the springs and the walking / running swing. 1 = as before. */
     private static final float HEAD_TURN_SCALE_WALK = 0.550f;   // walking
@@ -469,9 +469,10 @@ public class FlashlightClient {
         }
         // the rotation spring about the wrist. Original's signs: Y + = turns to the right, X + = the top goes left, Z + = the front goes up
         ps.translate(WRIST.x, WRIST.y, WRIST.z);
-        ps.mulPose(Vector3f.YP.rotationDegrees(-hp[4] * headTurnScale));
-        ps.mulPose(Vector3f.ZP.rotationDegrees(hp[3] * headTurnScale));
-        ps.mulPose(Vector3f.XP.rotationDegrees(hp[5] * headTurnScale));
+        // (the response to the turning of the view is the same in the run as in the walk: HEAD_TURN_SCALE_WALK)
+        ps.mulPose(Vector3f.YP.rotationDegrees(-hp[4] * HEAD_TURN_SCALE_WALK));
+        ps.mulPose(Vector3f.ZP.rotationDegrees(hp[3] * HEAD_TURN_SCALE_WALK));
+        ps.mulPose(Vector3f.XP.rotationDegrees(hp[5] * HEAD_TURN_SCALE_WALK));
         // WALKING and RUNNING: the head of the flashlight swings from side to side (smaller when walking); the cone of light follows it
         if (moveAmt > 0.001f) {
             float sw = (float) Math.sin(WAVE_ENABLED ? phase - WAVE_SIDE_LAG * (1f - runAmt) : phase) * moveAmt;
