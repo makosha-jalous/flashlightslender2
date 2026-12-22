@@ -49,6 +49,19 @@ public class FlashlightClient {
     private static float FLASH_YAW = -22.2320f;
     private static float FLASH_PITCH = -10.9860f;
     private static float FLASH_ROLL = 13.8660f;
+    // ---------- the pose of the RUN and the SPRINT: its own, NOT tied to the pose of the rest and the walk ----------
+    // The hand with the flashlight simply flows into it when the run starts and back into the rest / walk pose when it ends (POSE_BLEND_RATE: about 100 ms).
+    private static final float RUN_FLASH_X = 2.1780f;
+    private static final float RUN_FLASH_Y = -0.6160f;
+    private static final float RUN_FLASH_Z = -0.7820f;
+    private static final float RUN_FLASH_SCALE = 2.1000f;
+    private static final float RUN_FLASH_YAW = -22.2320f;
+    private static final float RUN_FLASH_PITCH = -32.9000f;
+    private static final float RUN_FLASH_ROLL = 13.8660f;
+    /** speed of the change of the pose: 1 - e^(-30 t) = 95 % in 0.1 s. (The camera mod uses the same rate for the field of view.) */
+    private static final float POSE_BLEND_RATE = 30f;
+    private static float poseBlend;     // 0 = the rest / walk pose, 1 = the run / sprint pose
+
     /** running: how far the head swings from side to side (degrees about the wrist). Minus sign = the other direction. */
     /** how strong the TURNS of the flashlight head are (left-right, up-down, roll): the springs and the walking / running swing. 1 = as before. */
     private static final float HEAD_TURN_SCALE_WALK = 0.550f;   // walking
@@ -59,14 +72,14 @@ public class FlashlightClient {
     private static final float WALK_HEAD_YAW = -5.000f;   // (kept as it was)
     private static final float WALK_HEAD_ROLL = 1.000f;
     /** the old arc of the hand (kept as it was): sideways and the height of the upper arc, walking / running. */
-    private static final float WALK_AMP_X = 0.0140f;
+    private static final float WALK_AMP_X = 0.0150f;
     /** RUN (video of the original): the forearm slides +-47 px (of 854) sideways, was +-30. */
     /** ONE knob for the run: how wide the hand swings (x1.0 = previous version). Video comparison: ours was ~1.6x narrower than the original. */
     private static final float RUN_SWING_GAIN = 0.950f;
     private static final float RUN_AMP_X = 0.1850f; // run swing from the video: forearm ~±47 px of 854 (earlier px->unit conversion was wrong, so this was too small)
     /** RUN (video): the up-down movement of the run is NOT a bounce twice per swing; it is ONE wave with the side swing: the hand goes right = down (+-19 px of 480). */
     private static final float RUN_DIAG_Y = 0.0650f;
-    private static final float WALK_AMP_Y = 0.0120f; // walk: the hand+forearm lift per step (was 0.020 = too small; the original: forearm lifts more than the head)
+    private static final float WALK_AMP_Y = 0.0130f; // walk: the hand+forearm lift per step (was 0.020 = too small; the original: forearm lifts more than the head)
     private static final float RUN_AMP_Y = 0.040f;
     /**
      * SPRINT (NEW, Sprint.txt): after a screamer of Slenderman the next run is a sprint (the Slenderman mod puts a speed modifier with this id on
@@ -84,11 +97,11 @@ public class FlashlightClient {
      * step phase, so it is the same in the walk, the run and the sprint (smaller / bigger by the gait). WAVE_ENABLED = false: exactly as before.
      */
     private static final boolean WAVE_ENABLED = true;
-    private static final float WAVE_BOB_GAIN = 2.450f;     // the jump of every step: x1.15 (1 = as before). The original: about +-10 px of 480
+    private static final float WAVE_BOB_GAIN = 3.250f;     // the jump of every step: x1.15 (1 = as before). The original: about +-10 px of 480
     private static final float WAVE_FOREARM_DEG = 0.000f;  // the forearm lifts by this angle at every step (about the elbow). The original is almost RIGID: +-1 degree
     private static final float WAVE_TIP_DEG = -1.450f;       // the tip of the flashlight nods by this angle (about the wrist), late
-    private static final float WAVE_LAG = 0.400f;           // radians of the step phase (0.7 = about 40 degrees = 1.5 frames at 30 fps): how late the tip is
-    private static final float WAVE_SIDE_LAG = 0.300f;      // how late the side swing of the head is
+    private static final float WAVE_LAG = 0.700f;           // radians of the step phase (0.7 = about 40 degrees = 1.5 frames at 30 fps): how late the tip is
+    private static final float WAVE_SIDE_LAG = 1.000f;      // how late the side swing of the head is
     /** where the elbow is: further back along the arm than the wrist (GUESS: the arm goes down and to the right, out of the picture). */
     private static final Vec3 ELBOW = new Vec3(1.8397 + 0.6, -0.4561 - 1.0, -0.8130 + 1.0);
     /**
@@ -215,11 +228,13 @@ public class FlashlightClient {
     private static final float[] FINGERS = buildFingers();
 
     private static void applyFlashTransform(PoseStack ps) {
-        ps.translate(FLASH_X, FLASH_Y, FLASH_Z);
-        ps.mulPose(Vector3f.YP.rotationDegrees(FLASH_YAW));
-        ps.mulPose(Vector3f.XP.rotationDegrees(FLASH_PITCH));
-        ps.mulPose(Vector3f.ZP.rotationDegrees(FLASH_ROLL));
-        ps.scale(FLASH_SCALE, FLASH_SCALE, FLASH_SCALE);
+        float b = poseBlend;
+        ps.translate(Mth.lerp(b, FLASH_X, RUN_FLASH_X), Mth.lerp(b, FLASH_Y, RUN_FLASH_Y), Mth.lerp(b, FLASH_Z, RUN_FLASH_Z));
+        ps.mulPose(Vector3f.YP.rotationDegrees(Mth.lerp(b, FLASH_YAW, RUN_FLASH_YAW)));
+        ps.mulPose(Vector3f.XP.rotationDegrees(Mth.lerp(b, FLASH_PITCH, RUN_FLASH_PITCH)));
+        ps.mulPose(Vector3f.ZP.rotationDegrees(Mth.lerp(b, FLASH_ROLL, RUN_FLASH_ROLL)));
+        float sc = Mth.lerp(b, FLASH_SCALE, RUN_FLASH_SCALE);
+        ps.scale(sc, sc, sc);
     }
 
     private static Vec3 toRig(double x, double y, double z) {
@@ -392,6 +407,11 @@ public class FlashlightClient {
         float k = 1f - (float) Math.exp(-dt * 7f);
         moveAmt += ((moving ? 1f : 0f) - moveAmt) * k;
         runAmt += ((running ? 1f : 0f) - runAmt) * k;
+        // the pose of the hand: its own fast change (about 100 ms); the lens follows the pose, so the light does too
+        float kp = 1f - (float) Math.exp(-dt * POSE_BLEND_RATE);
+        float oldBlend = poseBlend;
+        poseBlend += ((running ? 1f : 0f) - poseBlend) * kp;
+        if (Math.abs(poseBlend - oldBlend) > 1e-5f) LENS = toRig(LENS_LOCAL[0], LENS_LOCAL[1], LENS_LOCAL[2]);
         boolean sprinting = SPRINT_ENABLED && running && isSprintMode(p);
         sprintAmt += ((sprinting ? 1f : 0f) - sprintAmt) * k;
         HandMotion.setSprint(sprinting);
