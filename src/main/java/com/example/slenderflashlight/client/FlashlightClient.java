@@ -50,7 +50,7 @@ public class FlashlightClient {
     private static float FLASH_PITCH = -10.9860f;
     private static float FLASH_ROLL = 13.8660f;
     // ---------- the pose of the RUN and the SPRINT: its own, NOT tied to the pose of the rest and the walk ----------
-    // The hand with the flashlight simply flows into it when the run starts and back into the rest / walk pose when it ends (POSE_BLEND_RATE: about 100 ms).
+    // The hand with the flashlight simply flows into it when the run starts and back into the rest / walk pose when it ends (POSE_BLEND_TIME: 1 s each way).
     private static final float RUN_FLASH_X = 2.1780f;
     private static final float RUN_FLASH_Y = -0.6160f;
     private static final float RUN_FLASH_Z = -0.7820f;
@@ -59,7 +59,8 @@ public class FlashlightClient {
     private static final float RUN_FLASH_PITCH = -32.9000f;
     private static final float RUN_FLASH_ROLL = 13.8660f;
     /** speed of the change of the pose: 1 - e^(-30 t) = 95 % in 0.1 s. (The camera mod uses the same rate for the field of view.) */
-    private static final float POSE_BLEND_RATE = 30f;
+    private static final float POSE_BLEND_TIME = 1.0f;   // seconds for the full transition, both directions
+    private static float poseT;         // linear progress 0..1, poseBlend is its smooth version
     private static float poseBlend;     // 0 = the rest / walk pose, 1 = the run / sprint pose
 
     /** running: how far the head swings from side to side (degrees about the wrist). Minus sign = the other direction. */
@@ -408,9 +409,10 @@ public class FlashlightClient {
         moveAmt += ((moving ? 1f : 0f) - moveAmt) * k;
         runAmt += ((running ? 1f : 0f) - runAmt) * k;
         // the pose of the hand: its own fast change (about 100 ms); the lens follows the pose, so the light does too
-        float kp = 1f - (float) Math.exp(-dt * POSE_BLEND_RATE);
         float oldBlend = poseBlend;
-        poseBlend += ((running ? 1f : 0f) - poseBlend) * kp;
+        float step = dt / POSE_BLEND_TIME;
+        poseT = running ? Math.min(1f, poseT + step) : Math.max(0f, poseT - step);
+        poseBlend = poseT * poseT * (3f - 2f * poseT);   // smoothstep: soft start and soft end
         if (Math.abs(poseBlend - oldBlend) > 1e-5f) LENS = toRig(LENS_LOCAL[0], LENS_LOCAL[1], LENS_LOCAL[2]);
         boolean sprinting = SPRINT_ENABLED && running && isSprintMode(p);
         sprintAmt += ((sprinting ? 1f : 0f) - sprintAmt) * k;
