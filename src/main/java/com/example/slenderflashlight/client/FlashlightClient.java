@@ -42,30 +42,45 @@ public class FlashlightClient {
 
     // ---------- положение фонарика (как было) ----------
     // fitted by computer to the screenshot of the original game for flashlight_mesh_with_hand5 (rough: tune these 6 numbers by eye in the game)
-    private static float FLASH_X = 2.0279f;
-    private static float FLASH_Y = -0.9814f;
-    private static float FLASH_Z = -0.8573f;
+    private static float FLASH_X = 2.1780f;
+    private static float FLASH_Y = -1.0390f;
+    private static float FLASH_Z = -0.8570f;
     private static float FLASH_SCALE = 2.1000f;
-    private static float FLASH_YAW = -24.5423f;
-    private static float FLASH_PITCH = -6.9507f;
-    private static float FLASH_ROLL = 21.7465f;
+    private static float FLASH_YAW = -22.2320f;
+    private static float FLASH_PITCH = -10.9860f;
+    private static float FLASH_ROLL = 13.8660f;
+    // ---------- the pose of the RUN and the SPRINT: its own, NOT tied to the pose of the rest and the walk ----------
+    // The hand with the flashlight simply flows into it when the run starts and back into the rest / walk pose when it ends (POSE_BLEND_TIME: 1 s each way).
+    private static final float RUN_FLASH_X = 2.1780f;
+    private static final float RUN_FLASH_Y = -0.6160f;
+    private static final float RUN_FLASH_Z = -0.7820f;
+    private static final float RUN_FLASH_SCALE = 2.1000f;
+    private static final float RUN_FLASH_YAW = -22.2320f;
+    private static final float RUN_FLASH_PITCH = -32.9000f;
+    private static final float RUN_FLASH_ROLL = 13.8660f;
+    /** speed of the change of the pose: 1 - e^(-30 t) = 95 % in 0.1 s. (The camera mod uses the same rate for the field of view.) */
+    private static final float POSE_BLEND_TIME = 0.5f;   // seconds for the full transition, both directions
+    private static float poseT;         // linear progress 0..1, poseBlend is its smooth version
+    private static float poseBlend;     // 0 = the rest / walk pose, 1 = the run / sprint pose
+
     /** running: how far the head swings from side to side (degrees about the wrist). Minus sign = the other direction. */
     /** how strong the TURNS of the flashlight head are (left-right, up-down, roll): the springs and the walking / running swing. 1 = as before. */
-    private static final float HEAD_TURN_SCALE = 0.8f;
-    private static final float RUN_HEAD_YAW = 11.5f;     // was 13: the video of the run shows the head swings only ~1.6x as far as the forearm (see RUN_AMP_X)
-    private static final float RUN_HEAD_ROLL = 6f;
+    private static final float HEAD_TURN_SCALE_WALK = 0.550f;   // walking
+    private static final float HEAD_TURN_SCALE_RUN = 1.350f;    // running / sprint (smooth change between the two by the gait)
+    private static final float RUN_HEAD_YAW = 15.000f;     // was 13: the video of the run shows the head swings only ~1.6x as far as the forearm (see RUN_AMP_X)
+    private static final float RUN_HEAD_ROLL = -1.000f;
     /** the same swing of the head of the flashlight when WALKING: as much smaller as the old walking arc was smaller than the running one (0.036 / 0.070). */
-    private static final float WALK_HEAD_YAW = 13f * 0.036f / 0.070f;   // (kept as it was)
-    private static final float WALK_HEAD_ROLL = 6f * 0.036f / 0.070f;
+    private static final float WALK_HEAD_YAW = -5.000f;   // (kept as it was)
+    private static final float WALK_HEAD_ROLL = 1.000f;
     /** the old arc of the hand (kept as it was): sideways and the height of the upper arc, walking / running. */
-    private static final float WALK_AMP_X = 0.036f;
+    private static final float WALK_AMP_X = 0.0150f;
     /** RUN (video of the original): the forearm slides +-47 px (of 854) sideways, was +-30. */
     /** ONE knob for the run: how wide the hand swings (x1.0 = previous version). Video comparison: ours was ~1.6x narrower than the original. */
-    private static final float RUN_SWING_GAIN = 1.6f;
-    private static final float RUN_AMP_X = 0.120f; // run swing from the video: forearm ~±47 px of 854 (earlier px->unit conversion was wrong, so this was too small)
+    private static final float RUN_SWING_GAIN = 0.950f;
+    private static final float RUN_AMP_X = 0.1850f; // run swing from the video: forearm ~±47 px of 854 (earlier px->unit conversion was wrong, so this was too small)
     /** RUN (video): the up-down movement of the run is NOT a bounce twice per swing; it is ONE wave with the side swing: the hand goes right = down (+-19 px of 480). */
-    private static final float RUN_DIAG_Y = 0.117f;
-    private static final float WALK_AMP_Y = 0.050f; // walk: the hand+forearm lift per step (was 0.020 = too small; the original: forearm lifts more than the head)
+    private static final float RUN_DIAG_Y = 0.0650f;
+    private static final float WALK_AMP_Y = 0.0130f; // walk: the hand+forearm lift per step (was 0.020 = too small; the original: forearm lifts more than the head)
     private static final float RUN_AMP_Y = 0.040f;
     /**
      * SPRINT (NEW, Sprint.txt): after a screamer of Slenderman the next run is a sprint (the Slenderman mod puts a speed modifier with this id on
@@ -74,8 +89,8 @@ public class FlashlightClient {
      */
     private static final java.util.UUID SPRINT_ID = java.util.UUID.fromString("5b0d6a1e-3c2f-4a77-9d4e-51e0a7b1c0de");
     private static final boolean SPRINT_ENABLED = true;
-    private static final float SPRINT_RATE = 6.2831853f / 1.0f;
-    private static final float SPRINT_AMP_MUL = 1.0f;
+    private static final float SPRINT_RATE = 6.2800f;
+    private static final float SPRINT_AMP_MUL = 1.350f;
     /**
      * WAVE (NEW, from the original): the walk moves the hand like a WAVE. The step lifts the FOREARM (a turn about the elbow, which is out of the
      * picture, down and to the right of the wrist), and the lift reaches the tip of the flashlight a moment LATER (a second turn about the wrist, late by
@@ -83,11 +98,11 @@ public class FlashlightClient {
      * step phase, so it is the same in the walk, the run and the sprint (smaller / bigger by the gait). WAVE_ENABLED = false: exactly as before.
      */
     private static final boolean WAVE_ENABLED = true;
-    private static final float WAVE_BOB_GAIN = 1.15f;     // the jump of every step: x1.15 (1 = as before). The original: about +-10 px of 480
-    private static final float WAVE_FOREARM_DEG = 0.35f;  // the forearm lifts by this angle at every step (about the elbow). The original is almost RIGID: +-1 degree
-    private static final float WAVE_TIP_DEG = 0.4f;       // the tip of the flashlight nods by this angle (about the wrist), late
-    private static final float WAVE_LAG = 0.7f;           // radians of the step phase (0.7 = about 40 degrees = 1.5 frames at 30 fps): how late the tip is
-    private static final float WAVE_SIDE_LAG = 0.9f;      // how late the side swing of the head is
+    private static final float WAVE_BOB_GAIN = 3.250f;     // the jump of every step: x1.15 (1 = as before). The original: about +-10 px of 480
+    private static final float WAVE_FOREARM_DEG = 0.000f;  // the forearm lifts by this angle at every step (about the elbow). The original is almost RIGID: +-1 degree
+    private static final float WAVE_TIP_DEG = -1.450f;       // the tip of the flashlight nods by this angle (about the wrist), late
+    private static final float WAVE_LAG = 0.700f;           // radians of the step phase (0.7 = about 40 degrees = 1.5 frames at 30 fps): how late the tip is
+    private static final float WAVE_SIDE_LAG = 1.000f;      // how late the side swing of the head is
     /** where the elbow is: further back along the arm than the wrist (GUESS: the arm goes down and to the right, out of the picture). */
     private static final Vec3 ELBOW = new Vec3(1.8397 + 0.6, -0.4561 - 1.0, -0.8130 + 1.0);
     /**
@@ -137,12 +152,12 @@ public class FlashlightClient {
     // (1.5 waves from one end to the other). Running (Slowness I): a wide swing from side to side along an UPPER arc.
     // The speed of the steps follows the REAL speed of the player (so Slowness 1 / 2 changes it by itself).
     /** One full swing (right and back) = two steps. Walking: a step every 0.8 s (a swing 1.6 s); running: a step every 0.6 s (a swing 1.2 s). */
-    private static final float WALK_RATE = 6.2831853f / 1.5f;   // the original (video): one full swing left-right = 1.47 s
-    private static final float RUN_RATE = 6.2831853f / 1.1f;   // the original (video): one swing = 1.1 s
+    private static final float WALK_RATE = 4.1888f;   // the original (video): one full swing left-right = 1.47 s
+    private static final float RUN_RATE = 5.7120f;   // the original (video): one swing = 1.1 s
 
     // ---------- плавное «дыхание» в покое ----------
-    private static final float IDLE_X = 0.013f;
-    private static final float IDLE_Y = 0.016f;
+    private static final float IDLE_X = 0.0072f;
+    private static final float IDLE_Y = 0.0088f;
 
     private static final float SLIDE_X = 0.80f;
     private static final float SLIDE_Y = -0.35f;
@@ -157,11 +172,11 @@ public class FlashlightClient {
      * middle of the lower edge. false = the old soft slide in and out (SLIDE_*, APPEAR_OVERSHOOT). Nothing else (walking, the pose) is touched.
      */
     private static final boolean ORIGINAL_APPEAR = true;
-    private static final float APPEAR_TIME = 0.50f;     // how long the whole switching on lasts (the spring settles)
-    private static final float APPEAR_OMEGA = 18f;      // the stiffness of the spring (bigger = faster)
-    private static final float APPEAR_ZETA = 0.50f;     // the damping (smaller = it swings further over: 0.5 is about +16 %)
+    private static final float APPEAR_TIME = 0.500f;     // how long the whole switching on lasts (the spring settles)
+    private static final float APPEAR_OMEGA = 19.50f;      // the stiffness of the spring (bigger = faster)
+    private static final float APPEAR_ZETA = 0.620f;     // the damping (smaller = it swings further over: 0.5 is about +16 %)
     /** where the hand is thrown from when switched on: the bottom right (right + down), so it flies UP and to the LEFT and a bit over its place. (the old SLIDE_* is for ORIGINAL_APPEAR = false) */
-    private static final float APPEAR_FROM_X = 0.68f, APPEAR_FROM_Y = -0.58f, APPEAR_FROM_Z = 0.10f;
+    private static final float APPEAR_FROM_X = -1.340f, APPEAR_FROM_Y = -1.740f, APPEAR_FROM_Z = 0.720f;
     private static final float EXIT_TIME = 0.10f;       // switching off: 0.1 s
     private static final float EXIT_X = -0.90f;         // where it goes when it is switched off (the same units as SLIDE_*): left ...
     private static final float EXIT_Y = -0.60f;         // ... and down, to the middle of the lower edge
@@ -214,11 +229,13 @@ public class FlashlightClient {
     private static final float[] FINGERS = buildFingers();
 
     private static void applyFlashTransform(PoseStack ps) {
-        ps.translate(FLASH_X, FLASH_Y, FLASH_Z);
-        ps.mulPose(Axis.YP.rotationDegrees(FLASH_YAW));
-        ps.mulPose(Axis.XP.rotationDegrees(FLASH_PITCH));
-        ps.mulPose(Axis.ZP.rotationDegrees(FLASH_ROLL));
-        ps.scale(FLASH_SCALE, FLASH_SCALE, FLASH_SCALE);
+        float b = poseBlend;
+        ps.translate(Mth.lerp(b, FLASH_X, RUN_FLASH_X), Mth.lerp(b, FLASH_Y, RUN_FLASH_Y), Mth.lerp(b, FLASH_Z, RUN_FLASH_Z));
+        ps.mulPose(Axis.YP.rotationDegrees(Mth.lerp(b, FLASH_YAW, RUN_FLASH_YAW)));
+        ps.mulPose(Axis.XP.rotationDegrees(Mth.lerp(b, FLASH_PITCH, RUN_FLASH_PITCH)));
+        ps.mulPose(Axis.ZP.rotationDegrees(Mth.lerp(b, FLASH_ROLL, RUN_FLASH_ROLL)));
+        float sc = Mth.lerp(b, FLASH_SCALE, RUN_FLASH_SCALE);
+        ps.scale(sc, sc, sc);
     }
 
     private static Vec3 toRig(double x, double y, double z) {
@@ -391,6 +408,12 @@ public class FlashlightClient {
         float k = 1f - (float) Math.exp(-dt * 7f);
         moveAmt += ((moving ? 1f : 0f) - moveAmt) * k;
         runAmt += ((running ? 1f : 0f) - runAmt) * k;
+        // the pose of the hand: its own fast change (about 100 ms); the lens follows the pose, so the light does too
+        float oldBlend = poseBlend;
+        float step = dt / POSE_BLEND_TIME;
+        poseT = running ? Math.min(1f, poseT + step) : Math.max(0f, poseT - step);
+        poseBlend = poseT * poseT * (3f - 2f * poseT);   // smoothstep: soft start and soft end
+        if (Math.abs(poseBlend - oldBlend) > 1e-5f) LENS = toRig(LENS_LOCAL[0], LENS_LOCAL[1], LENS_LOCAL[2]);
         boolean sprinting = SPRINT_ENABLED && running && isSprintMode(p);
         sprintAmt += ((sprinting ? 1f : 0f) - sprintAmt) * k;
         HandMotion.setSprint(sprinting);
@@ -440,6 +463,7 @@ public class FlashlightClient {
      */
     private static void applyMotion(PoseStack ps, float equip) {
         float idle = (1f - moveAmt * 0.6f) * (sigMode ? breathSig : 1f);
+        float headTurnScale = Mth.lerp(runAmt, HEAD_TURN_SCALE_WALK, HEAD_TURN_SCALE_RUN);
         float bx = ((float) Math.sin(time * 0.9f) * IDLE_X + (float) Math.sin(time * 0.37f + 1.3f) * IDLE_X * 0.5f) * idle;
         float by = ((float) Math.sin(time * 1.25f) * IDLE_Y + (float) Math.sin(time * 0.55f) * IDLE_Y * 0.45f) * idle;
         float bRoll = (float) Math.sin(time * 0.8f) * 1.3f * idle;
@@ -467,14 +491,15 @@ public class FlashlightClient {
         }
         // the rotation spring about the wrist. Original's signs: Y + = turns to the right, X + = the top goes left, Z + = the front goes up
         ps.translate(WRIST.x, WRIST.y, WRIST.z);
-        ps.mulPose(Axis.YP.rotationDegrees(-hp[4] * HEAD_TURN_SCALE));
-        ps.mulPose(Axis.ZP.rotationDegrees(hp[3] * HEAD_TURN_SCALE));
-        ps.mulPose(Axis.XP.rotationDegrees(hp[5] * HEAD_TURN_SCALE));
+        // (the response to the turning of the view is the same in the run as in the walk: HEAD_TURN_SCALE_WALK)
+        ps.mulPose(Axis.YP.rotationDegrees(-hp[4] * HEAD_TURN_SCALE_WALK));
+        ps.mulPose(Axis.ZP.rotationDegrees(hp[3] * HEAD_TURN_SCALE_WALK));
+        ps.mulPose(Axis.XP.rotationDegrees(hp[5] * HEAD_TURN_SCALE_WALK));
         // WALKING and RUNNING: the head of the flashlight swings from side to side (smaller when walking); the cone of light follows it
         if (moveAmt > 0.001f) {
             float sw = (float) Math.sin(WAVE_ENABLED ? phase - WAVE_SIDE_LAG * (1f - runAmt) : phase) * moveAmt;
-            ps.mulPose(Axis.YP.rotationDegrees(-sw * Mth.lerp(runAmt, WALK_HEAD_YAW, RUN_HEAD_YAW * RUN_SWING_GAIN) * sprintMul * HEAD_TURN_SCALE));
-            if (!NO_ROLL) ps.mulPose(Axis.ZP.rotationDegrees(sw * Mth.lerp(runAmt, WALK_HEAD_ROLL, RUN_HEAD_ROLL) * sprintMul * HEAD_TURN_SCALE));
+            ps.mulPose(Axis.YP.rotationDegrees(-sw * Mth.lerp(runAmt, WALK_HEAD_YAW, RUN_HEAD_YAW * RUN_SWING_GAIN) * sprintMul * headTurnScale));
+            if (!NO_ROLL) ps.mulPose(Axis.ZP.rotationDegrees(sw * Mth.lerp(runAmt, WALK_HEAD_ROLL, RUN_HEAD_ROLL) * sprintMul * headTurnScale));
         }
         // WAVE, part 2: the lift reaches the tip LATER: the flashlight nods about the wrist, late by WAVE_LAG
         if (WAVE_ENABLED && moveAmt > 0.001f) {
@@ -525,6 +550,39 @@ public class FlashlightClient {
                 d.x() / dd / (tanH * aspect), d.y() / dd / tanH};
     }
 
+    // ---- the zoom of the camera mod (read by reflection; without the camera mod nothing changes) ----
+    private static java.lang.reflect.Method camActive, camZoom;
+    private static boolean camLooked;
+    /** the zoom of the camera mod: the field of view is divided by 1 + (ZOOM_MAX - 1) * zoom, ZOOM_MAX of the camera mod = 3.5. */
+    private static final float CAM_ZOOM_MAX = 3.5f;
+    /** the field of view of the hand projection (degrees): see track(). */
+    private static final double HAND_FOV = 70.0;
+
+    /** how much bigger the picture of the hand becomes (1 = no zoom): tan(fov / 2) / tan(fov / 2 / k). */
+    private static float cameraZoomMagnification(float pt) {
+        if (!camLooked) {
+            camLooked = true;
+            try {
+                camActive = Class.forName("com.example.slendercam.client.CameraHud").getMethod("active");
+                camZoom = Class.forName("com.example.slendercam.client.CameraEffects").getMethod("zoom", float.class);
+            } catch (Throwable t) {
+                camActive = null;
+                camZoom = null;
+            }
+        }
+        if (camActive == null || camZoom == null) return 1f;
+        try {
+            if (!Boolean.TRUE.equals(camActive.invoke(null))) return 1f;
+            float z = ((Number) camZoom.invoke(null, pt)).floatValue();
+            if (z <= 0.001f) return 1f;
+            double k = 1.0 + (CAM_ZOOM_MAX - 1.0) * Math.min(1.0, z);
+            double half = Math.toRadians(HAND_FOV * 0.5);
+            return (float) (Math.tan(half) / Math.tan(half / k));
+        } catch (Throwable t) {
+            return 1f;
+        }
+    }
+
     @SubscribeEvent
     public static void onRenderHand(RenderHandEvent e) {
         ItemStack stack = e.getItemStack();
@@ -560,6 +618,9 @@ public class FlashlightClient {
         float slide = 1f - ease;
 
         ps.pushPose();
+        // the zoom of the camera mod: the picture comes closer, so the hand and the rays (not the light) drift out of the frame by perspective
+        float zoomMag = cameraZoomMagnification(e.getPartialTick());
+        if (zoomMag > 1.001f) ps.scale(zoomMag, zoomMag, 1f);
         if (mc.options.bobView().get()) {
             cancelVanillaBob(ps, pl, e.getPartialTick());
         }
