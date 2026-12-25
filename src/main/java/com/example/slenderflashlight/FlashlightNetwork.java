@@ -41,6 +41,26 @@ public final class FlashlightNetwork {
     private static void register() {
         CHANNEL.registerMessage(0, StateMessage.class,
                 StateMessage::encode, StateMessage::decode, StateMessage::handle);
+        CHANNEL.registerMessage(1, HintMessage.class,
+                HintMessage::encode, HintMessage::decode, HintMessage::handle);
+    }
+
+    /** server -> client: show the hint "Left click, and the focus blinds the enemy." at the bottom of the screen. */
+    public static final class HintMessage {
+        public HintMessage() {}
+
+        public static void encode(HintMessage message, FriendlyByteBuf buf) {}
+
+        public static HintMessage decode(FriendlyByteBuf buf) {
+            return new HintMessage();
+        }
+
+        public static void handle(HintMessage message, Supplier<NetworkEvent.Context> ctx) {
+            ctx.get().enqueueWork(() -> net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(
+                    net.minecraftforge.api.distmarker.Dist.CLIENT,
+                    () -> com.example.slenderflashlight.client.FlashlightHint::show));
+            ctx.get().setPacketHandled(true);
+        }
     }
 
     /** client -> server: the state of the flashlight. */
